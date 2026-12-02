@@ -2874,6 +2874,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       if (!reduceMotion) mats.domeOk.opacity = mats.domeWarn.opacity = 0.33 + 0.08 * Math.sin(performance.now() / 450);
       if (terr) { var cg = heightAt(camera.position.x, -camera.position.z) + 6; if (camera.position.y < cg) camera.position.y = cg; }   // never under the ground
       if (anim) stepAnim();
+      if (!(drag && drag.rot)) pickHandleSide(camera);   // the turn handle stays put while it's being turned
       skyDome.position.copy(camera.position);
       renderer.render(scene, camera);
     })();
@@ -3283,11 +3284,17 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
         l2 = left == null ? "coverage left isn't known" : left <= 0 ? "no land coverage is left" : (ok ? "about " : "only about ") + fmt(Math.round(left / 10) * 10) + " ft² of coverage left";
     var lab = placeLabel(l1, l2, gx, y + r * 0.5 + 8, gz, ok); lab.userData.marker = true; site.add(lab);
   }
-  // the turn handle: a round arrow just past the +x end of the footprint, on a short arm
+  // the turn handle: a round arrow 7 ft past one end or side of the footprint, on a short arm. It's drawn over
+  // everything, so it moves to whichever end or side shows clear of the structure from the camera (pickHandleSide);
+  // in the middle of the structure it would catch the drags meant to move it.
   function rotHandle(s, gx, gz, gang) {
-    var site = three.site, d = (s.L + (s.porch || 0)) / 2 + 7, e = (s.L + (s.porch || 0)) / 2;
+    var site = three.site, Lh = (s.L + (s.porch || 0)) / 2, Wh = s.W / 2, ca = Math.cos(gang), sa = Math.sin(gang);
     var gh = function (x, z) { return three.hasTerrain() ? three.heightAt(x, -z) : 0; };
-    var hx = gx + d * Math.cos(gang), hz = gz - d * Math.sin(gang), ex = gx + e * Math.cos(gang), ez = gz - e * Math.sin(gang);
+    var at = function (u, v, up) { var x = gx + u * ca + v * sa, z = gz - u * sa + v * ca; return new THREE.Vector3(x, gh(x, z) + up, z); };
+    var cands = [[Lh, 0], [-Lh, 0], [0, Wh], [0, -Wh]].map(function (q) {
+      var k = (Math.abs(q[0]) + Math.abs(q[1]) + 7) / (Math.abs(q[0]) + Math.abs(q[1]));
+      return { h: at(q[0] * k, q[1] * k, 3), e: at(q[0], q[1], 0.5), a: at(q[0] * k, q[1] * k, 0.5) };
+    });
     var cv = document.createElement("canvas"); cv.width = cv.height = 128;
     var g2 = cv.getContext("2d");
     g2.beginPath(); g2.arc(64, 64, 58, 0, Math.PI * 2); g2.fillStyle = "rgba(255,255,255,0.96)"; g2.fill(); g2.lineWidth = 5; g2.strokeStyle = "#1a4421"; g2.stroke();
@@ -3297,11 +3304,31 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     var dx = -Math.sin(a1), dy = Math.cos(a1);
     g2.beginPath(); g2.moveTo(tx + dx * 16, ty + dy * 16); g2.lineTo(tx - dy * 13 - dx * 4, ty + dx * 13 - dy * 4); g2.lineTo(tx + dy * 13 - dx * 4, ty - dx * 13 - dy * 4); g2.closePath(); g2.fillStyle = "#1a4421"; g2.fill();
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, depthWrite: false, transparent: true }));
-    sp.scale.set(6, 6, 1); sp.position.set(hx, gh(hx, hz) + 3, hz); sp.renderOrder = 12;
+    sp.scale.set(6, 6, 1); sp.renderOrder = 12;
     sp.userData.own = true; sp.userData.rotHandle = true;
     site.add(sp);
-    site.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ex, gh(ex, ez) + 0.5, ez), new THREE.Vector3(hx, gh(hx, hz) + 0.5, hz)]), three.mats.footDash));
-    site.children[site.children.length - 1].computeLineDistances();
+    var arm = new THREE.Line(new THREE.BufferGeometry(), three.mats.footDash);
+    site.add(arm);
+    three.rotH = { sp: sp, arm: arm, cands: cands, center: at(0, 0, 4), cur: -1 };
+    pickHandleSide(three.camera);
+  }
+  function pickHandleSide(cam) {
+    var h = three && three.rotH;
+    if (!h || !h.sp.parent || !cam) return;
+    var c = h.center.clone().project(cam), asp = cam.aspect || 1, best = -1, bestD = -1;
+    var ds = h.cands.map(function (q, i) {
+      var p = q.h.clone().project(cam);
+      var d = p.z > 1 ? -1 : Math.hypot((p.x - c.x) * asp, p.y - c.y);   // -1: behind the camera
+      if (d > bestD) { bestD = d; best = i; }
+      return d;
+    });
+    if (best < 0) best = 0;   // every side behind the camera (or the camera not set up yet): any will do
+    if (h.cur >= 0 && (best === h.cur || bestD < ds[h.cur] * 1.25 + 0.02)) return;   // don't flicker between two close sides
+    var q = h.cands[best];
+    h.cur = best;
+    h.sp.position.copy(q.h);
+    h.arm.geometry.setFromPoints([q.e, q.a]);
+    h.arm.computeLineDistances();
   }
   function placeLabel(l1, l2, x, y, z, ok) {
     var cv = document.createElement("canvas"), g2 = cv.getContext("2d"), f1 = "700 46px system-ui, -apple-system, 'Segoe UI', sans-serif", f2 = "500 38px system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -3401,21 +3428,26 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       if (!s0.lot || !c0.place || !c0.place.fits) return;
       var Lp0 = s0.L + (s0.porch || 0), ok0 = function (px2, py2) { return spotOK(s0.lot, px2, py2, c0.place.angle, Lp0, s0.W, []).ok; };
       if (!ok0(x, y)) {
-        // Go as far as allowed toward the pointer. Straight there, or, when an edge is in the way, sliding
-        // along it: the structure's own two sides and the map's two directions. Keep whichever ends closest.
-        var x0 = c0.place.x, y0 = c0.place.y, dx = x - x0, dy = y - y0, ca0 = Math.cos(c0.place.angle), sa0 = Math.sin(c0.place.angle);
-        var along = function (ux, uy) { var k = dx * ux + dy * uy; return [ux * k, uy * k]; };
-        var tries = [[dx, dy], along(ca0, sa0), along(-sa0, ca0), [dx, 0], [0, dy]], best = null;
-        tries.forEach(function (t) {
-          if (Math.hypot(t[0], t[1]) < 0.25) return;
-          var lo = 0, hi = 1;
-          for (var it = 0; it < 10; it++) { var mid = (lo + hi) / 2; if (ok0(x0 + t[0] * mid, y0 + t[1] * mid)) lo = mid; else hi = mid; }
-          if (lo * Math.hypot(t[0], t[1]) < 0.25) return;
-          var nx = x0 + t[0] * lo, ny = y0 + t[1] * lo, miss = Math.hypot(x - nx, y - ny);
-          if (!best || miss < best.miss) best = { x: nx, y: ny, miss: miss };
-        });
-        if (!best) return;
-        x = best.x; y = best.y;
+        // Walk toward the pointer a foot at a time. Where an edge (setback, a building's buffer, a zone) is
+        // in the way, step at an angle to it so the structure slides along the edge, whatever its direction,
+        // and only take steps that end closer to the pointer.
+        var x0 = c0.place.x, y0 = c0.place.y, cx = x0, cy = y0, turns = [0, 20, -20, 40, -40, 60, -60, 80, -80];
+        for (var st = 0; st < 80; st++) {
+          var ddx = x - cx, ddy = y - cy, dist = Math.hypot(ddx, ddy);
+          if (dist < 0.1) break;
+          var stepped = false;
+          [Math.min(1, dist), 0.25].some(function (len) {
+            return turns.some(function (deg) {
+              var r = deg * Math.PI / 180, ux = ddx / dist, uy = ddy / dist;
+              var nx = cx + (ux * Math.cos(r) - uy * Math.sin(r)) * len, ny = cy + (ux * Math.sin(r) + uy * Math.cos(r)) * len;
+              if (Math.hypot(x - nx, y - ny) > dist - 0.02 || !ok0(nx, ny)) return false;
+              cx = nx; cy = ny; stepped = true; return true;
+            });
+          });
+          if (!stepped) break;
+        }
+        if (Math.hypot(cx - x0, cy - y0) < 0.1) return;
+        x = cx; y = cy;
       }
       manualPlace = { lot: s0.lot.id, x: x, y: y, angle: c0.place.angle };
       three.holdView = true;
