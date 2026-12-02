@@ -16,11 +16,11 @@
   addEventListener("message", function (e) { if (e.source === parent && e.data) setTheme(e.data.tahoeTheme); });
 })();
 // Shown inside the data bot (?embed=1): its bar holds the page tabs and caveat, so a page link here would
-// put the two out of step. Those open in a new tab instead.
+// put the two out of step. Those open in a new tab instead, the design links into the planner too.
 if (new URLSearchParams(location.search).has("embed")) {
   document.documentElement.classList.add("embedded");
   addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll('a[href$=".html"], a[href="./"]').forEach(function (a) { a.target = "_blank"; });
+    document.querySelectorAll('a[href$=".html"], a[href="./"], a[href^="./?"]').forEach(function (a) { a.target = "_blank"; });
   });
 }
 </script>
@@ -123,7 +123,7 @@ figcaption b { color: var(--text); font-weight: 600; }
   <header class="top">
     <div class="eyebrow"><span class="pill">Concept designs · not plan sets</span></div>
     <h1>Design Inspiration &amp; Partner Links</h1>
-    <p class="lede">Concepts from designers working with NLT in the Tahoe region. They show where local panels could go, from one module to shared housing. They are not plan sets: any building still needs an architect, an engineer's design and a permit. To test a footprint on a real Tahoe lot, use the <a href="./">site planner</a>.</p>
+    <p class="lede">Concepts from designers working with NLT in the Tahoe region. They show where local panels could go, from one module to shared housing. They are not plan sets: any building still needs an architect, an engineer's design and a permit. To test a footprint on a real Tahoe lot, use the <a href="./">ADU Planner</a>.</p>
   </header>
 
   <section class="designer" aria-labelledby="d-swag">
