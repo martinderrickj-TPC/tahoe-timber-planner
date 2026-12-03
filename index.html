@@ -1655,7 +1655,9 @@ html:not(.custom-open) .adv { display: none !important; }
       trpa("Parcels/FeatureServer/0/query", { where: where, outFields: "APN", returnGeometry: "true", outSR: 26910 }),
       trpa("Parcel_Joins/FeatureServer/3/query", { where: where, outFields: "IPESScore,BaseAllowableCoveragePercent,IPESTotalAllowableCoverageSqFt", returnGeometry: "false" }).catch(function () { return {}; }),
       trpa("Parcel_Joins/FeatureServer/6/query", { where: where, outFields: "ESTIMATED_COVERAGE_ALLOWED,LCV,PARCEL_SQFT", returnGeometry: "false" }).catch(function () { return {}; }),
-      trpa("Parcel_Joins/FeatureServer/7/query", { where: where, outFields: "CAPABILITY,Percent_Type", returnGeometry: "false" }).catch(function () { return {}; })
+      trpa("Parcel_Joins/FeatureServer/7/query", { where: where, outFields: "CAPABILITY,Percent_Type", returnGeometry: "false" }).catch(function () { return {}; }),
+      // TRPA's own existing-coverage figure for the parcel: its 2019 impervious map cut at the lot line
+      trpa("Parcels/MapServer/0/query", { where: where, outFields: "IMPERVIOUS_SURFACE_SQFT", returnGeometry: "false" }).catch(function () { return {}; })
     ]).then(function (r) {
       if (seq !== liveSeq) return;
       var z = ((r[0].features || [])[0] || {}).attributes || {};
@@ -1667,6 +1669,9 @@ html:not(.custom-open) .adv { display: none !important; }
       if (ip) { ip.BaseAllowableCoveragePercent = parseFloat(ip.BaseAllowableCoveragePercent); if (!isFinite(ip.BaseAllowableCoveragePercent)) ip.BaseAllowableCoveragePercent = null; }
       var pr = ((r[3].features || [])[0] || {}).attributes || {};
       var caps = (r[4].features || []).map(function (x) { return x.attributes; });
+      // a 0 here may only mean nothing was recorded, so the shapes are summed instead (an empty lot sums to 0 too)
+      var impT = +((((r[5].features || [])[0] || {}).attributes || {}).IMPERVIOUS_SURFACE_SQFT);
+      if (!(impT > 0)) impT = null;
       var j = JURIS[z.JURISDICTION] || [z.JURISDICTION || "Unknown", "CA", z.JURISDICTION || ""];
       var area = z.PARCEL_SQFT || pr.PARCEL_SQFT || Math.abs(ringArea(ring)) * M2FT * M2FT;
       var allowed = pr.ESTIMATED_COVERAGE_ALLOWED != null ? pr.ESTIMATED_COVERAGE_ALLOWED
@@ -1678,11 +1683,12 @@ html:not(.custom-open) .adv { display: none !important; }
         coverageBasis: ip && ip.IPESScore != null ? "IPES" : pr.LCV === "Yes" ? "Land capability" : "Estimate",
         landCapabilityClass: caps.length ? caps.map(function (x) { return x.CAPABILITY + (x.Percent_Type != null && caps.length > 1 ? " (" + Math.round(x.Percent_Type <= 1 ? x.Percent_Type * 100 : x.Percent_Type) + "%)" : ""); }).join(" / ") : null,
         ipesScore: ip ? ip.IPESScore : null, baseCoveragePct: ip ? ip.BaseAllowableCoveragePercent : null,
-        allowedCoverageSqft: allowed != null ? Math.round(allowed) : null, existingCoverageSqft: null, elevationFt: null,
+        allowedCoverageSqft: allowed != null ? Math.round(allowed) : null, elevationFt: null,
+        existingCoverageSqft: impT != null ? Math.round(impT) : null, coverageSource: impT != null ? "parcel" : null,
         outline: simplifyRing(ring.slice(0, -1), 120).map(toLocal), buildings: [], live: true, apn: apn, bmpCertificate: null, c: c
       };
       liveLot = lot; $("lmLive").checked = true; $("addrQ").value = addr;
-      $("existCov").value = "";   // never carry the last parcel's coverage over to this one
+      $("existCov").value = lot.existingCoverageSqft != null ? Math.round(lot.existingCoverageSqft / 10) * 10 : "";   // never carry the last parcel's coverage over to this one
       delete $("existCov").dataset.settled;   // no "enter a number" message while the figure is still loading
       $("liveStatusMsg").textContent = "Loaded from TRPA. Checking existing buildings and elevation…";
       scheduleUpdate();
@@ -1709,9 +1715,14 @@ html:not(.custom-open) .adv { display: none !important; }
         // the largest buildings, whatever order the service returned them in
         blds.sort(function (a, b) { return Math.abs(ringArea(b)) - Math.abs(ringArea(a)); });
         lot.buildings = blds.slice(0, 8).map(function (b) { return simplifyRing(b, 30); });
-        // a parcel too big for one response gets no coverage figure rather than a partial sum
-        lot.coverageUnknown = !r2[0].features || !!r2[0].exceededTransferLimit;
-        lot.existingCoverageSqft = lot.coverageUnknown ? null : Math.round(cov);
+        // Without TRPA's parcel figure, the shapes centered on the lot are summed instead. A parcel too big for
+        // one response gets no coverage figure rather than a partial sum.
+        if (lot.coverageSource === "parcel") lot.coverageUnknown = false;
+        else {
+          lot.coverageUnknown = !r2[0].features || !!r2[0].exceededTransferLimit;
+          lot.existingCoverageSqft = lot.coverageUnknown ? null : Math.round(cov);
+          lot.coverageSource = lot.coverageUnknown ? null : "shapes";
+        }
         var bmp = ((r2[2].features || [])[0] || {}).attributes;
         lot.bmpCertificate = bmp ? bmp.CertificateIssued === 1 : null;
         var geo = biggestRing(((r2[3].features || [])[0] || {}).geometry || {});
@@ -1721,7 +1732,8 @@ html:not(.custom-open) .adv { display: none !important; }
         lot.elevationFt = isFinite(m) ? Math.round(m * M2FT) : null;
         delete placeCache[lot.id + ":" + readState().L + ":" + readState().W];
         Object.keys(placeCache).forEach(function (k) { if (k.indexOf(lot.id + ":") === 0) delete placeCache[k]; });
-        if (lot.existingCoverageSqft != null) $("existCov").value = Math.round(lot.existingCoverageSqft / 10) * 10;
+        // TRPA's parcel figure went in with the first pass; leave it, and anything typed over it since
+        if (lot.coverageSource === "shapes") $("existCov").value = Math.round(lot.existingCoverageSqft / 10) * 10;
         $("liveStatusMsg").textContent = "Loaded from TRPA's parcel service. Coverage figures are estimates until TRPA verifies the site.";
         scheduleUpdate();
       });
@@ -2205,7 +2217,7 @@ html:not(.custom-open) .adv { display: none !important; }
       if (L0.coverageBasis === "IPES" && L0.ipesScore != null) facts.push(["Coverage basis", "IPES score " + fmt(L0.ipesScore) + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : ""), true]);
       else if (L0.landCapabilityClass) facts.push(["Coverage basis", "Land capability class " + L0.landCapabilityClass + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : ""), true]);
       if (L0.allowedCoverageSqft != null) facts.push(["Allowed land coverage", fmt(L0.allowedCoverageSqft) + " ft² (TRPA estimate)"]);
-      if (L0.existingCoverageSqft != null) facts.push(["Existing land coverage", "≈ " + fmt(L0.existingCoverageSqft) + " ft² (" + (String(L0.id).indexOf("snap-") === 0 ? "TRPA estimate" : "2019 impervious map") + ")"]);
+      if (L0.existingCoverageSqft != null) facts.push(["Existing land coverage", "≈ " + fmt(L0.existingCoverageSqft) + " ft² (" + (String(L0.id).indexOf("snap-") === 0 ? "TRPA estimate" : L0.coverageSource === "parcel" ? "TRPA's parcel estimate, 2019 aerial mapping" : "2019 impervious map") + ")"]);
       if (L0.elevationFt != null) facts.push(["Elevation", fmt(L0.elevationFt) + " ft", true]);
       $("lotFacts").innerHTML = facts.map(function (f) { var a = f[2] ? ' class="adv"' : ""; return "<dt" + a + ">" + esc(f[0]) + "</dt><dd" + a + ">" + esc(f[1]) + "</dd>"; }).join("");
     }
