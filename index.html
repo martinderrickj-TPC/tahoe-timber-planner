@@ -2804,7 +2804,8 @@ html:not(.custom-open) .adv { display: none !important; }
     var pointerAngle = function () { return Math.atan2(-(dragHit.z - group.position.z), dragHit.x - group.position.x); };   // lot coordinates
     var pointerRay = function (e) { var r = renderer.domElement.getBoundingClientRect(); dragNdc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); dragRay.setFromCamera(dragNdc, camera); };
     stage.addEventListener("pointerdown", function (e) {
-      if (!dragHooks || e.button > 0 || !dragHooks.canDrag()) return;
+      // the lake map covers the stage while it shows; a press on it belongs to the map, not the hidden model
+      if (!dragHooks || e.button > 0 || (e.target.closest && e.target.closest("#ov")) || !dragHooks.canDrag()) return;
       var targets = dragTargets(); if (!targets.length) return;
       pointerRay(e);
       var hits = dragRay.intersectObjects(targets, true);
