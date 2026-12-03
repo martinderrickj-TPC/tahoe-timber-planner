@@ -23,6 +23,12 @@ if (new URLSearchParams(location.search).has("embed")) {
     document.querySelectorAll('a[href$=".html"], a[href="./"]').forEach(function (a) { a.target = "_blank"; });
   });
 }
+// The page opens on the four quick answers. "Customize the design" shows every other option, and the browser
+// remembers that choice. ?view=full, or a design link from the designs page, opens it too. Set here, before the
+// page draws, so a visitor who keeps it open doesn't see the short page flash first.
+try {
+  if (localStorage.getItem("tahoePlannerCustomize") === "1" || /[?&](view=full|design=)/.test(location.search)) document.documentElement.classList.add("custom-open");
+} catch (e) {}
 </script>
 <style>
 :root {
@@ -323,6 +329,49 @@ details > .body { padding: 0 16px 16px; display: grid; gap: 12px; }
 .roadmap .when { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .roadmap p { font-size: 13.5px; }
 footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90ch; }
+
+/* ---------- quick answers, and the rest behind "Customize the design" ---------- */
+html:not(.custom-open) .adv { display: none !important; }
+@media (max-width: 560px) { html:not(.custom-open) .stage { height: 86vw; } }
+.quick { display: grid; gap: 14px; }
+.qa { gap: 10px; }
+.qa-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.25; }
+.qa-verdict .badge { font-family: var(--font-body); font-size: 12.5px; padding: 4px 12px; margin: 0; }
+.qa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; }
+.qa-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 9px; align-items: start; }
+.qa-list li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: var(--info); }
+.qa-list li.ok::before { background: var(--ok); }
+.qa-list li.warn::before { background: var(--warn); }
+.qa-list li.bad::before { background: var(--bad); }
+.qa-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 10px; align-items: start; }
+@media (max-width: 420px) { .qa-row { grid-template-columns: minmax(0, 1fr); } }
+.qa-price { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.qa-label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.qa-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; }
+.qa-steps li::marker { font-weight: 700; color: var(--muted); }
+.qa .handoff { margin: 2px 0 0; }
+.qa-track { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
+.qa-track .badge { margin: 0; font-size: 12px; padding: 3px 10px; }
+.qa-more { background: none; border: 0; border-radius: 0; margin-top: -4px; }
+.qa-more > summary { padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--accent-text); justify-content: flex-start; }
+.qa-more > summary::after { font-size: 15px; }
+.qa-more-body { display: grid; gap: 8px; padding: 8px 0 0; }
+.lot-now { font-size: 13.5px; color: var(--muted); margin: -4px 0 0; }
+.lot-now b { color: var(--text); font-weight: 600; }
+.lot-now .linkish { font-size: 13.5px; padding: 0; }
+#liveStatusMsg:empty, #addrResults:empty { display: none; }
+.results .results-head { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 2px 0; }
+.results button[aria-current="true"] { border-color: var(--accent-text); font-weight: 600; }
+.linkish { font: inherit; font-size: 13px; font-weight: 600; color: var(--accent-text); background: none; border: 0; padding: 2px 0; text-decoration: underline; cursor: pointer; justify-self: start; text-align: left; }
+.customize {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+  font: inherit; text-align: left; cursor: pointer; background: var(--raised); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--r-md); padding: 12px 16px;
+}
+.customize b { display: block; font-size: 14.5px; font-weight: 600; }
+.customize small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.customize::after { content: "+"; font-size: 20px; line-height: 1; color: var(--muted); }
+.customize[aria-expanded="true"]::after { content: "–"; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
@@ -339,7 +388,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
   <header class="top">
     <div class="eyebrow"><span class="pill demo">Working demo · screening numbers only</span></div>
     <h1>Tahoe Permit Planner</h1>
-    <p class="lede">A screening tool for builders, mills and panel shops, architects, engineers, planners and permitting agencies, and the property owners they work with. Lay out an ADU, workforce unit, workshop or shed in nail-laminated timber (NLT) on a Tahoe lot, and the planner checks site feasibility and land coverage, sizes the roof for snow load, and returns a panel schedule, a rough material takeoff and a tiered budget estimate, with the estimated carbon in the wood. Everything snaps to a 4-ft plywood module, so the same grid carries over to local CLT. A Forest Service silviculturist estimated in 2023 that there are now about 50 to 75 trees per acre, compared with likely about 20 before Comstock-era logging. Other estimates differ. Trees felled in the Tahoe region are typically hauled 70 to over 100 miles away, the Tahoe Daily Tribune reported in October 2026. Local crews make NLT panels from that wood. None are for sale yet, and Tahoe Wood is working to build that pipeline and workforce.</p>
+    <p class="lede">Check what you can add to a Tahoe lot: whether an ADU or workforce unit fits, how big it can be, roughly what it costs, and which agencies to apply to, in order. Start with your address or an example lot.</p>
   </header>
 
   <main class="app">
@@ -347,9 +396,9 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       <div class="stage-fallback" id="stageFallback" hidden>The 3D view could not start in this browser. All the numbers below still update.</div>
       <div class="stage-bar">
         <div class="toggles" role="group" aria-label="View options">
-          <button class="tbtn" id="viewExterior" aria-pressed="true" type="button">Exterior</button>
-          <button class="tbtn" id="viewStructure" aria-pressed="false" type="button">Structure</button>
-          <button class="tbtn" id="viewSnow" aria-pressed="false" type="button">Design snow</button>
+          <button class="tbtn adv" id="viewExterior" aria-pressed="true" type="button">Exterior</button>
+          <button class="tbtn adv" id="viewStructure" aria-pressed="false" type="button">Structure</button>
+          <button class="tbtn adv" id="viewSnow" aria-pressed="false" type="button">Design snow</button>
           <button class="tbtn" id="replayBuild" type="button">Build it</button>
           <button class="tbtn" id="turnBtn" type="button" hidden>Turn 90°</button>
           <button class="tbtn" id="spinToggle" type="button">Freeze</button>
@@ -368,36 +417,32 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     </section>
 
     <div class="panel">
-      <div class="summary" id="summary"></div>
+      <div class="summary adv" id="summary"></div>
       <p id="liveStatus" class="sr-only" aria-live="polite"></p>
       <section class="card" aria-labelledby="h-lot">
-        <h2 id="h-lot"><span class="step">1</span> Site</h2>
-        <div class="seg" role="radiogroup" aria-label="Lot source" id="lotModeSeg">
-          <input type="radio" name="lotMode" id="lmSample" value="sample" checked><label for="lmSample">Real Tahoe lot<small>TRPA parcel data</small></label>
-          <input type="radio" name="lotMode" id="lmLive" value="live" hidden><label for="lmLive" id="lmLiveLab" hidden>Search an address<small>live TRPA lookup</small></label>
-          <input type="radio" name="lotMode" id="lmOwn" value="own"><label for="lmOwn">My own numbers<small>type them in</small></label>
+        <h2 id="h-lot">Your lot</h2>
+        <!-- Which lot is shown. The search box and its example list set these; nobody sees them. -->
+        <div hidden>
+          <input type="radio" name="lotMode" id="lmSample" value="sample" checked>
+          <input type="radio" name="lotMode" id="lmLive" value="live">
+          <input type="radio" name="lotMode" id="lmOwn" value="own">
+          <select id="sampleLot" tabindex="-1" aria-hidden="true"></select>
         </div>
-        <div class="field" id="liveBox" hidden>
-          <label for="addrQ">Street address in the Tahoe Basin</label>
-          <input type="search" id="addrQ" placeholder="Street number and name" autocomplete="off">
+        <div class="field" id="liveBox">
+          <label for="addrQ">Search an existing Tahoe lot by address</label>
+          <input type="search" id="addrQ" placeholder="Address, or pick an example" autocomplete="off" aria-controls="addrResults" aria-describedby="lotNow">
           <ul class="results" id="addrResults"></ul>
-          <span class="sub" id="liveStatusMsg" role="status">Type at least 4 characters. Results come straight from TRPA's parcel service, one search at a time. If TRPA has no match, the address goes to Esri's public geocoder to find where it is. Nothing you type is stored.</span>
-          <dl class="facts" id="liveFacts"></dl>
+          <span class="sub" id="liveStatusMsg" role="status"></span>
         </div>
-        <div class="field" id="sampleBox">
-          <label for="sampleLot">Sample lot</label>
-          <select id="sampleLot"></select>
-          <label for="addrQ2" style="margin-top:6px">Or search any Tahoe Basin address</label>
-          <input type="search" id="addrQ2" placeholder="Street number and name" autocomplete="off">
-          <dl class="facts" id="lotFacts"></dl>
-          <span class="sub">Real parcels from <a href="https://maps.trpa.org/server/rest/services" target="_blank" rel="noopener">TRPA's parcel service</a>. We've left out addresses and parcel numbers. The planner sites the structure at least 5 ft from the lot lines and 10 ft from the existing house, as close to the house as that allows to keep utility runs short. Both distances are placeholders.</span>
-        </div>
+        <p class="lot-now" id="lotNow"></p>
+        <dl class="facts" id="lotFacts"></dl>
+        <span class="sub adv">Example lots are existing parcels from <a href="https://maps.trpa.org/server/rest/services" target="_blank" rel="noopener">TRPA's parcel service</a>, with addresses and parcel numbers left out. An address search asks TRPA one search at a time. If TRPA has no match, the address goes to Esri's public geocoder to find where it is. Nothing you type is stored. The planner sites the structure at least 5 ft from the lot lines and 10 ft from the existing house, as close to the house as that allows to keep utility runs short. Both distances are placeholders.</span>
         <div class="field" id="locField">
           <label for="loc">Community</label>
           <select id="loc"></select>
           <span class="sub" id="locSub"></span>
         </div>
-        <div class="row2">
+        <div class="row2" id="lotNums">
           <div class="field" id="lotAreaField">
             <label for="lotArea">Lot size (ft² or acres)</label>
             <input type="text" inputmode="decimal" id="lotArea" value="8000" autocomplete="off" spellcheck="false" aria-describedby="lotAreaMsg">
@@ -416,8 +461,53 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-shape">
-        <h2 id="h-shape"><span class="step">2</span> Footprint and massing</h2>
+      <div class="quick" role="group" aria-label="Quick answers for this lot">
+        <section class="card qa" aria-labelledby="q1h">
+          <h2 id="q1h"><span class="step">1</span> Can I add one?</h2>
+          <p class="qa-verdict" id="q1v"></p>
+          <ul class="qa-list" id="q1list"></ul>
+          <span class="sub" id="q1foot"></span>
+        </section>
+        <section class="card qa" aria-labelledby="q2h">
+          <h2 id="q2h"><span class="step">2</span> How big, and how many?</h2>
+          <div class="field"><label for="qSize">Size</label><select id="qSize"></select></div>
+          <div class="qa-row">
+            <div class="field"><label for="qCount">How many</label><select id="qCount"><option value="1">One ADU</option><option value="2">Two ADUs</option></select></div>
+            <div class="field" id="qForField"><label for="qFor">Who it's for</label><select id="qFor"><option value="market">Anyone, market rate</option><option value="work">Local workforce</option></select></div>
+          </div>
+          <span class="sub" id="q2note"></span>
+        </section>
+        <section class="card qa" aria-labelledby="q3h">
+          <h2 id="q3h"><span class="step">3</span> What will it cost?</h2>
+          <div class="field" id="qFinField"><label for="qFin">Finish</label><select id="qFin"><option value="basic">Rental grade · durable, simple fittings</option><option value="standard">Standard · mid-range</option><option value="premium">Premium · custom finishes</option></select></div>
+          <div><p class="qa-label" id="q3label"></p><p class="qa-price" id="q3price"></p></div>
+          <span class="sub" id="q3sub"></span>
+          <p class="qa-label" id="q3saveLab">May lower the cost</p>
+          <ul class="qa-list" id="q3list"></ul>
+          <button type="button" class="linkish" data-show="costDetails">See the line items and every fee waiver</button>
+        </section>
+        <section class="card qa" aria-labelledby="q4h">
+          <h2 id="q4h"><span class="step">4</span> Paperwork, and where it goes</h2>
+          <ol class="qa-steps" id="q4steps"></ol>
+          <details class="qa-more" id="q4more">
+            <summary>Minor or standard TRPA review: what decides it</summary>
+            <div class="qa-more-body">
+              <ul class="qa-list" id="q4trackList"></ul>
+              <span class="sub">To ask for Minor review, mark Request EXPEDITED REVIEW on TRPA's Single Family Dwelling application. The rules are in TRPA's <a href="https://www.trpa.gov/wp-content/uploads/documents/Minor-Applications-Information-Packet.pdf" target="_blank" rel="noopener">Minor Applications packet</a>.</span>
+            </div>
+          </details>
+          <span class="sub" id="q4note"></span>
+          <div class="handoff" id="q4handoff">
+            <a id="q4link" href="#" target="_blank" rel="noopener">Get my permit packet</a>
+            <span class="sub">Opens the Permit Navigator in a new tab with this lot and design. It lists each agency's forms and fees in order, with blanks filled in where your lot and design answer them. You add the owner details and signatures. Your street address and parcel number stay in your browser.</span>
+          </div>
+        </section>
+      </div>
+
+      <button type="button" class="customize" id="customizeBtn" aria-expanded="false"><span><b>Customize the design</b><small>Shape, roof, foundation, finishes and snow load, plus the panel schedule, material takeoff and line-item costs</small></span></button>
+
+      <section class="card adv" aria-labelledby="h-shape">
+        <h2 id="h-shape">Footprint and massing</h2>
         <div class="field">
           <span class="lab">Start from a design</span>
           <div class="lib" id="designLib"></div>
@@ -487,8 +577,8 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-roof">
-        <h2 id="h-roof"><span class="step">3</span> Roof and snow load</h2>
+      <section class="card adv" aria-labelledby="h-roof">
+        <h2 id="h-roof">Roof and snow load</h2>
         <div class="field">
           <span class="lab" id="rfLab">Roof</span>
           <div class="seg" role="radiogroup" aria-labelledby="rfLab">
@@ -537,8 +627,8 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
         </div>
       </section>
 
-      <section class="card" aria-labelledby="h-panel">
-        <h2 id="h-panel"><span class="step">4</span> Structural system</h2>
+      <section class="card adv" aria-labelledby="h-panel">
+        <h2 id="h-panel">Structural system</h2>
         <div class="seg" role="radiogroup" aria-label="Structural system">
           <input type="radio" name="ps" id="psNLT" value="nlt" checked><label for="psNLT">NLT<small>Made locally, not for sale yet</small></label>
           <input type="radio" name="ps" id="psCLT" value="clt"><label for="psCLT">CLT preview<small>A local CLT mill, planned</small></label>
@@ -549,7 +639,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
   </main>
 
   <div class="lower">
-    <div class="lower-grid">
+    <div class="lower-grid adv">
       <section class="card" aria-labelledby="h-checks">
         <h2 id="h-checks">Site feasibility</h2>
         <ul class="checks" id="checks"></ul>
@@ -608,13 +698,13 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </section>
     </div>
 
-    <section class="card" aria-labelledby="h-save">
+    <section class="card adv" aria-labelledby="h-save">
       <h2 id="h-save">Fee waivers and incentives</h2>
       <ul class="checks" id="savings"></ul>
       <p class="note">Researched in 2026 and not yet reviewed by TPC staff or the agencies. These programs change often. Confirm each one with the agency before counting on it.</p>
     </section>
 
-    <section class="card" aria-labelledby="h-sched">
+    <section class="card adv" aria-labelledby="h-sched">
       <h2 id="h-sched">Panel schedule</h2>
       <p class="note" id="schedNote"></p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Panel schedule table">
@@ -626,7 +716,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </div>
     </section>
 
-    <details id="takeoffDetails">
+    <details id="takeoffDetails" class="adv">
       <summary>Material takeoff (rough quantities)</summary>
       <div class="body">
         <p class="note">Rough quantities worked out from the design, for discussion. They're counted for every structure on the lot, with about 10% waste on sheet goods and finishes. A builder's takeoff from real drawings replaces this. Prices per line can be added later.</p>
@@ -639,7 +729,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </div>
     </details>
 
-    <details id="assumpDetails">
+    <details id="assumpDetails" class="adv">
       <summary>Price and engineering assumptions</summary>
       <div class="body">
         <div class="assump">
@@ -662,6 +752,14 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </div>
     </details>
 
+    <details id="aboutDetails">
+      <summary>About this planner and local wood</summary>
+      <div class="body">
+        <p class="note">A screening tool for builders, mills and panel shops, architects, engineers, planners and permitting agencies, and the property owners they work with. Lay out an ADU, workforce unit, workshop or shed in nail-laminated timber (NLT) on a Tahoe lot, and the planner checks site feasibility and land coverage, sizes the roof for snow load, and returns a panel schedule, a rough material takeoff and a tiered budget estimate, with the estimated carbon in the wood. Everything snaps to a 4-ft plywood module, so the same grid carries over to local CLT.</p>
+        <p class="note">A Forest Service silviculturist estimated in 2023 that there are now about 50 to 75 trees per acre, compared with likely about 20 before Comstock-era logging. Other estimates differ. Trees felled in the Tahoe region are typically hauled 70 to over 100 miles away, the Tahoe Daily Tribune reported in October 2026. Local crews make NLT panels from that wood. None are for sale yet, and Tahoe Wood is working to build that pipeline and workforce.</p>
+      </div>
+    </details>
+
     <details id="statusDetails">
       <summary>What's real in this demo and what's next</summary>
       <div class="body">
@@ -669,7 +767,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </div>
     </details>
 
-    <section class="card" aria-labelledby="h-road">
+    <section class="card adv" aria-labelledby="h-road">
       <h2 id="h-road">Where this is going</h2>
       <div class="roadmap">
         <div><span class="when">Year 1</span><p>Agree a Tahoe NLT panel standard with local makers. Connect TRPA parcel, snow and fire data. Put real pricing into the planner.</p></div>
@@ -678,7 +776,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       </div>
     </section>
 
-    <section class="card" aria-labelledby="h-inv">
+    <section class="card adv" aria-labelledby="h-inv">
       <h2 id="h-inv">How the wood community can help</h2>
       <div class="involve">
         <div><h3>Build with Tahoe Wood</h3><p>Panel workshops and demos are open to the public, with some in December 2026. Watch the <a href="https://www.tahoeprosperity.org/" target="_blank" rel="noopener">TPC newsletter</a> and the <a href="https://www.tahoeearthinstitute.org/tahoewood" target="_blank" rel="noopener">Tahoe Wood page</a>. Find local mills, sawyers and woodworkers at <a href="https://tahoewood.org" target="_blank" rel="noopener">tahoewood.org</a>. Thinking of making panels? Try the <a href="nlt.html">mill and panel cost model</a>.</p></div>
@@ -840,12 +938,12 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
   var SAMPLE_LOTS = /*LOTS*/[{"id":"lot-a","community":"Carnelian Bay","shows":"lakefront, flood zone","jurisdiction":"Placer County","state":"CA","lotAreaSqft":17385,"planName":"PLACER COUNTY TAHOE BASIN AREA PLAN","zoning":"Placer County Tahoe Basin Area Plan - Residential - Flick Point/Agate Bay","coverageBasis":"Estimate","landCapabilityClass":"WB (0%) / 6 (100%)","ipesScore":null,"baseCoveragePct":null,"allowedCoverageSqft":5111,"existingCoverageSqft":3241,"elevationFt":6238,"c":[753051.51,4346429.31],"outline":[[-68.1,34.8],[105.8,40.3],[106.8,40.3],[108.6,-39.9],[28.7,-42.4],[-102.7,-46.5],[-102.8,-45.4],[-107,8.6],[-105.7,48.7]],"buildings":[[[-5.3,33.4],[14.3,31.9],[17.4,31.9],[17.4,30.4],[29.4,30.4],[29.4,28.9],[34,28.9],[32.5,15.3],[32.5,7.7],[30.9,7.7],[30.9,-7.4],[29.4,-7.4],[29.4,-20.9],[27.9,-20.9],[27.9,-34.5],[26.4,-40.6],[9.8,-39],[9.8,-37.5],[0.8,-37.5],[-2.3,-36],[-18.9,-34.5],[-20.4,-34.5],[-17.3,-10.4],[-14.3,4.7],[-14.3,16.8],[-12.8,16.8],[-12.8,28.9],[-11.3,28.9],[-11.3,34.9],[-5.3,34.9]]]},{"id":"lot-b","community":"Meyers","shows":"IPES score sets coverage","jurisdiction":"El Dorado County","state":"CA","lotAreaSqft":10500,"planName":"TAHOE PARADISE (TP) WASHOAN","zoning":"Tahoe Paradise Washoan","coverageBasis":"IPES","landCapabilityClass":"6","ipesScore":1012,"baseCoveragePct":30,"allowedCoverageSqft":3150,"existingCoverageSqft":1577,"elevationFt":6496,"c":[761042.09,4307623],"outline":[[83,2.6],[54.7,-61.5],[-82.6,-1.3],[-54.8,62.8]],"buildings":[[[-36.7,38.7],[-26.1,31.2],[-24.6,31.2],[-23.1,31.2],[-20.1,26.7],[-8,20.6],[-9.5,17.6],[-9.5,16.1],[-9.5,14.6],[-21.6,-0.5],[-21.6,-2],[-23.1,-2],[-30.7,-15.6],[-33.7,-15.6],[-39.7,-9.6],[-44.3,-12.6],[-60.9,1],[-62.4,1],[-62.4,2.5],[-57.8,5.5],[-57.8,7.1],[-57.8,8.6]]]},{"id":"lot-c","community":"South Lake Tahoe","shows":"near the lake","jurisdiction":"City of South Lake Tahoe","state":"CA","lotAreaSqft":9170,"planName":"AL TAHOE","zoning":"Al Tahoe Special Area #1","coverageBasis":"Estimate","landCapabilityClass":"7","ipesScore":null,"baseCoveragePct":null,"allowedCoverageSqft":2751,"existingCoverageSqft":1052,"elevationFt":6253,"c":[760951.89,4314684.48],"outline":[[68.2,-1.7],[47.7,-23.1],[5.6,-67],[-67.5,4.5],[-6,68.7]],"buildings":[[[-0.4,7],[-0.4,5.5],[-0.4,4],[-7.9,1],[-7.9,-0.6],[-21.5,-6.6],[-27.5,7],[-29,7],[-32,17.6],[-32,19.1],[-17,26.6],[-17,28.1],[-15.4,28.1],[-15.4,29.6],[-13.9,29.6],[-12.4,28.1],[-7.9,16]],[[35.9,14.5],[40.4,-5.1],[41.9,-5.1],[41.9,-6.6],[40.4,-6.6],[40.4,-8.1],[25.3,-12.6],[17.8,8.5],[34.4,14.5]]]},{"id":"lot-d","community":"Incline Village","shows":"next to a stream zone","jurisdiction":"Washoe County","state":"NV","lotAreaSqft":17830,"planName":"WASHOE COUNTY TAHOE AREA PLAN","zoning":"Wood Creek","coverageBasis":"Estimate","landCapabilityClass":"6","ipesScore":null,"baseCoveragePct":null,"allowedCoverageSqft":5349,"existingCoverageSqft":3253,"elevationFt":6685,"c":[762525.86,4349847.52],"outline":[[48.2,76.4],[58.2,39.3],[101.7,9.1],[98.6,6.4],[96.1,3.3],[94,-0.2],[92.5,-4],[91.7,-7.9],[91.5,-12],[92,-16],[93.1,-19.9],[-123.6,-101.2],[-57.8,-3.2],[11.4,99.7]],"buildings":[[[-13.5,30.5],[-10.4,29],[-10.4,27.5],[-7.4,27.5],[-7.4,26],[-5.9,26],[12.2,12.4],[13.7,9.4],[24.3,3.4],[15.2,-14.7],[7.7,-8.7],[4.7,-8.7],[3.1,-5.7],[-7.4,0.3],[-7.4,1.9],[-18,9.4],[-19.5,9.4],[-19.5,10.9],[-25.5,13.9],[-21,18.5],[-21,20],[-19.5,20],[-19.5,24.5],[-16.5,24.5]]]},{"id":"lot-e","community":"Zephyr Cove","shows":"little coverage left","jurisdiction":"Douglas County","state":"NV","lotAreaSqft":12768,"planName":"MARLA BAY/ZEPHYR HEIGHTS","zoning":"Marla Bay/Zephyr Heights","coverageBasis":"Land capability","landCapabilityClass":"2 (36%) / 1A (64%)","ipesScore":null,"baseCoveragePct":null,"allowedCoverageSqft":128,"existingCoverageSqft":1310,"elevationFt":6330,"c":[763794.64,4321534.2],"outline":[[52.4,-70.3],[-14.6,-59.5],[-48.1,-55.5],[-53.4,66.3],[46.7,64.4],[50.3,-19.9]],"buildings":[[[-33.4,1.4],[-0.2,-0.1],[2.8,-0.1],[1.3,-19.7],[1.3,-21.2],[1.3,-36.3],[-34.9,-34.8],[-34.9,-21.2]]]},{"id":"lot-f","community":"Tahoe City","shows":"steep lot above the lake","jurisdiction":"Placer County","state":"CA","lotAreaSqft":17232,"planName":"PLACER COUNTY TAHOE BASIN AREA PLAN","zoning":"Placer County Tahoe Basin Area Plan - Residential - Taven Heights","coverageBasis":"IPES","landCapabilityClass":"5 (1%) / 5 (99%)","ipesScore":784,"baseCoveragePct":26,"allowedCoverageSqft":4308,"existingCoverageSqft":2632,"elevationFt":6296,"c":[746703.11,4337334.19],"outline":[[209.5,57.4],[209.7,38.5],[149.4,35.4],[149.1,45.4],[66.5,41.4],[61.2,31.2],[18.7,-66.5],[18.3,-67.5],[-82.9,-69.9],[-83.6,-51.5],[-84.5,-32.9],[-85.9,-14.3],[-87.6,4.6],[-89.6,23.5],[-92,42.6],[-92.3,44.5],[-91.3,44.5],[189.4,57.4],[209.5,58.4]],"buildings":[[[0.6,71.1],[2.1,53],[2.1,51.5],[3.6,16.8],[-2.5,16.8],[-5.5,16.8],[-14.5,16.8],[-14.5,15.3],[-19.1,15.3],[-35.7,15.3],[-35.7,30.4],[-44.7,30.4],[-49.2,30.4],[-52.3,30.4],[-56.8,30.4],[-58.3,54.5],[-37.2,54.5],[-37.2,60.6],[-38.7,60.6],[-38.7,69.6],[-17.6,69.6],[-17.6,71.1],[-1,71.1]]]},{"id":"lot-g","community":"Tahoma","shows":"sloped, wooded lot","jurisdiction":"El Dorado County","state":"CA","lotAreaSqft":11256,"planName":"TAHOMA RESIDENTIAL","zoning":"Tahoma Residential","coverageBasis":"IPES","landCapabilityClass":"5","ipesScore":696,"baseCoveragePct":4,"allowedCoverageSqft":2814,"existingCoverageSqft":1693,"elevationFt":6342,"c":[747780,4327787.73],"outline":[[35.8,77.9],[41.1,-87.9],[24.5,-78.3],[7.4,-69.2],[-9.7,-60.4],[-26.8,-51.8],[-43.9,-43.5],[-62.5,-35.5],[-16.2,78.4],[-13.7,78.1],[-10.7,77.7],[-8.2,77.4],[-5.7,77.2],[-2.7,77.2],[-0.2,77],[2.3,77.1],[4.8,77.1],[8.8,77.1]],"buildings":[[[-8.6,33.7],[-14.6,30.6],[-14.6,29.1],[-16.2,29.1],[-17.7,33.7],[-28.2,33.7],[-28.2,63.8],[-28.2,65.4],[12.5,65.4],[23.1,65.4],[24.6,65.4],[24.6,35.2],[24.6,33.7],[6.5,33.7],[3.5,33.7]]]}]/*END*/;
   var LOT_LETTERS = "ABCDEFGHIJ";
   SAMPLE_LOTS.forEach(function (lot, i) {
-    lot.label = "Lot " + LOT_LETTERS.charAt(i);
+    lot.label = "Example lot " + LOT_LETTERS.charAt(i);
     var o = document.createElement("option"); o.value = lot.id;
     o.textContent = lot.label + " · " + lot.community + (lot.shows ? " · " + lot.shows : "") + " · " + fmt(lot.lotAreaSqft) + " ft²";
     $("sampleLot").appendChild(o);
   });
-  if (!SAMPLE_LOTS.length) { $("lotModeSeg").hidden = true; $("lmOwn").checked = true; }
+  if (!SAMPLE_LOTS.length) $("lmOwn").checked = true;
   function currentLot() {
     var mode = radioVal("lotMode");
     if (mode === "live") return liveLot;
@@ -864,11 +962,13 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
   syncLotInputs();
 
   // ---------------- hand-off to the Tahoe Permit Navigator ----------------
-  // Shown only with ?navigator=1, which the data bot adds when it embeds this page. Kept off the plain public
-  // link until the permit catalog is vetted. The lot and design travel in the
-  // URL fragment, which is never sent to a server; the Navigator keeps the address and APN in the browser.
+  // To the data bot's public Permit Navigator page, which needs no sign-in. The full site asks strangers to sign
+  // in, so the public got stuck there. Someone signed in to the full site can still reach it from that page's
+  // "Open in a full page", which takes the lot along. The Navigator labels anything staff haven't reviewed yet.
+  // ?navigator=http://localhost:<port> points it at a local copy of the bot for testing. The lot and design travel
+  // in the URL fragment, which is never sent to a server; the Navigator keeps the address and APN in the browser.
   var NAV_PARAM = new URLSearchParams(location.search).get("navigator");
-  var NAV_URL = NAV_PARAM === "1" ? "http://34.83.148.83/" : /^http:\/\/localhost:\d+\/?$/.test(NAV_PARAM || "") ? NAV_PARAM.replace(/\/?$/, "/") : null;
+  var NAV_URL = /^http:\/\/localhost:\d+\/?$/.test(NAV_PARAM || "") ? NAV_PARAM.replace(/\/?$/, "/") : "http://34.83.148.83/embed/permits";
   var NAV_AREAS = { "City of South Lake Tahoe": "slt_city", "El Dorado County": "el_dorado_uninc", "Placer County": "placer_uninc", "Town of Truckee": "truckee_town", "Washoe County": "washoe_uninc", "Douglas County": "douglas_uninc" };
   // The Census place of a sample lot or location preset, so the Navigator can tell which water and sewer
   // provider serves it rather than listing every provider in the county as "maybe". Only one place per
@@ -919,6 +1019,24 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     new TextEncoder().encode(JSON.stringify(payload)).forEach(function (b) { binary += String.fromCharCode(b); });
     return NAV_URL + "#permit=" + btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
+
+  // ---------------- quick answers: the three choices most visitors need ----------------
+  // Each sets the same controls as the full planner, so the two never disagree. A size picks a design from the
+  // library (the last number is its place there), so it loads exactly as that button would.
+  var QSIZES = [["Studio", 20, 16, 1], ["Large studio", 24, 20, 3], ["One bedroom", 28, 24, 4], ["Two bedrooms", 36, 20, 5]];
+  QSIZES.forEach(function (q, k) { var o = document.createElement("option"); o.value = String(k); o.textContent = q[0]; $("qSize").appendChild(o); });
+  $("qSize").addEventListener("input", function () {
+    var q = QSIZES[+this.value], b = q && document.querySelector('#designLib button[data-i="' + q[3] + '"]');
+    if (b) b.click();
+  });
+  $("qCount").addEventListener("input", function () { placeDesign(); $(this.value === "2" ? "un2" : "un1").checked = true; });
+  $("qFor").addEventListener("input", function () { placeDesign(); $(this.value === "work" ? "htWork" : "htMarket").checked = true; });
+  // the finish radios under Customize hold the choice; theirs is the event that resets the price box
+  $("qFin").addEventListener("input", function (e) {
+    e.stopPropagation();
+    var r = $({ basic: "flBasic", standard: "flStd", premium: "flPrem" }[this.value]);
+    if (r) { r.checked = true; r.dispatchEvent(new Event("input", { bubbles: true })); }
+  });
 
   // ---------------- live address lookup (works wherever the browser may reach TRPA) ----------------
   var TRPA = "https://maps.trpa.org/server/rest/services/";
@@ -1233,46 +1351,60 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     if (sz || fz || f5) add("These maps are for screening. TRPA confirms stream zones and setbacks on site.");
     add("Driveways, paved areas and neighboring buildings: TRPA's impervious-surface map, digitized in 2019. Streets: TRPA's streets layer. Lake: TRPA's outline of Lake Tahoe at high water (6,229 ft), from 2010 LiDAR. Ground photo: TRPA's 2018 aerial imagery. Stream zones: TRPA's SEZ map, from LiDAR. Flood zones: TRPA's flood-zone layer (zones A and AE are the 100-year flood zone; zone X is the 500-year). Ground shape: USGS 3DEP elevation from lidar, about 1 m detail. Neighbors are drawn at a standard height, and the mountains are a generic skyline.", "ctx-src");
   }
+  // The search box is always there. A test page with a built-in address list searches that instead of TRPA.
   function probeLive() {
-    if (document.getElementById("parcelData")) { $("lmLive").hidden = false; $("lmLiveLab").hidden = false; return; }
-    if (!window.__snapshotFiles) { $("lmLive").hidden = false; $("lmLiveLab").hidden = false; return; }   // public site: search TRPA live, no built-in address list
+    if (document.getElementById("parcelData") || !window.__snapshotFiles) return;
     fetch("parcels.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
-      SNAP = d; $("lmLive").hidden = false; $("lmLiveLab").hidden = false;
+      SNAP = d;
       return fetch("buildings.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
         if (b) d.p.forEach(function (row, i) { row[12] = b[i] || []; });
       });
-    }).catch(function () { SNAP = false; tryLive(); });
-    return;
-  }
-  function tryLive() {
-    trpa("Zoning/MapServer/1", {}).then(function (d) {
-      if (!d || !d.fields) return;
-      $("lmLive").hidden = false; $("lmLiveLab").hidden = false;
-    }).catch(function () { /* sandboxed page: keep sample lots only */ });
+    }).catch(function () { SNAP = false; });
   }
   var searchT = 0;
-  $("addrQ2").addEventListener("input", function (e) {
-    e.stopPropagation();
-    var v = $("addrQ2").value;
-    if (!v.trim()) return;
-    $("lmLive").hidden = false; $("lmLiveLab").hidden = false;
-    $("lmLive").checked = true;
-    $("addrQ").value = v; $("addrQ2").value = "";
-    scheduleUpdate();
-    $("addrQ").dispatchEvent(new Event("input", { bubbles: true }));
-    // Now, not at the next redraw. A hidden box can't take focus, and the letters typed after that were lost.
-    $("liveBox").hidden = false;
-    setTimeout(function () { $("addrQ").focus(); try { $("addrQ").setSelectionRange(v.length, v.length); } catch (err) {} }, 0);
+  // One search box: empty, it lists the example lots; with 4 or more letters, it searches parcels.
+  var SEARCH_HINT = "Type at least 4 characters of the street number and name. Nothing you type is stored.";
+  function showExamples() {
+    if (!SAMPLE_LOTS.length) return;
+    var cur = radioVal("lotMode") === "sample" ? $("sampleLot").value : "";
+    $("addrResults").dataset.ex = "1";
+    $("addrResults").innerHTML = '<li class="results-head">Example lots: existing Tahoe parcels</li>' + SAMPLE_LOTS.map(function (l) {
+      return '<li><button type="button" data-ex="' + esc(l.id) + '" aria-current="' + (l.id === cur) + '">' + esc(l.label) + " · " + esc(l.community) + (l.shows ? " · " + esc(l.shows) : "") + " · " + fmt(l.lotAreaSqft) + " ft²</button></li>";
+    }).join("");
+  }
+  function hideExamples() { if ($("addrResults").dataset.ex) { $("addrResults").innerHTML = ""; delete $("addrResults").dataset.ex; } }
+  $("addrQ").addEventListener("focus", function () {
+    if (!$("addrResults").innerHTML) showExamples();
+    if (!$("liveStatusMsg").textContent) $("liveStatusMsg").textContent = SEARCH_HINT;
   });
-  $("addrQ").addEventListener("input", function () {
+  $("addrQ").addEventListener("keydown", function (e) { if (e.key === "Escape") hideExamples(); });
+  // Keep the box focused while a result is clicked, so the list doesn't close under the pointer.
+  $("addrResults").addEventListener("mousedown", function (e) { if (e.target.closest("button")) e.preventDefault(); });
+  $("liveBox").addEventListener("focusout", function () {
+    setTimeout(function () { if (!$("liveBox").contains(document.activeElement)) { hideExamples(); if ($("liveStatusMsg").textContent === SEARCH_HINT) $("liveStatusMsg").textContent = ""; } }, 0);
+  });
+  $("addrResults").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-ex]"); if (!b) return;
+    $("sampleLot").value = b.getAttribute("data-ex"); $("lmSample").checked = true;
+    $("addrQ").value = ""; hideExamples(); $("liveStatusMsg").textContent = "";
+    syncLotInputs(); scheduleUpdate();
+  });
+  $("lotNow").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-lotmode]"); if (!b) return;
+    if (b.getAttribute("data-lotmode") === "own") { $("lmOwn").checked = true; $("addrQ").value = ""; $("liveStatusMsg").textContent = ""; scheduleUpdate(); setTimeout(function () { var f = $("lotArea"); if (f.offsetParent) f.focus(); }, 0); }
+    else { $("addrQ").focus(); }
+  });
+  $("addrQ").addEventListener("input", function (e) {
+    e.stopPropagation();   // typing alone doesn't change the lot; picking a result does
     clearTimeout(searchT);
     var q = $("addrQ").value.trim().toUpperCase().replace(/[^A-Z0-9 .#-]/g, "");
-    if (q.length < 4) { searchSeq++; $("addrResults").innerHTML = ""; return; }
+    if (q.length < 4) { searchSeq++; showExamples(); $("liveStatusMsg").textContent = SEARCH_HINT; return; }
+    delete $("addrResults").dataset.ex;
     var snap = snapshot();
     if (snap) {
       var hits = [];
       for (var i = 0; i < snap.p.length && hits.length < 8; i++) if (snap.p[i][0].indexOf(q) !== -1) hits.push(i);
-      $("liveStatusMsg").textContent = hits.length ? "Pick a parcel." : "No residential parcel in the Tahoe Basin matches that. Try the street number and name only. For Truckee, Olympic Valley or Northstar, use My own numbers.";
+      $("liveStatusMsg").textContent = hits.length ? "Pick a parcel." : "No residential parcel in the Tahoe Basin matches that. Try the street number and name only. For Truckee, Olympic Valley or Northstar, enter your own numbers.";
       $("addrResults").innerHTML = hits.map(function (i) {
         var r = snap.p[i];
         return '<li><button type="button" data-idx="' + i + '">' + esc(r[0]) + " · " + esc(snap.juris[r[1]][0]) + "</button></li>";
@@ -1359,6 +1491,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       landCapabilityClass: r[9], ipesScore: r[5], baseCoveragePct: r[6], allowedCoverageSqft: r[7],
       existingCoverageSqft: r[8], elevationFt: null, outline: pairs(r[11]), buildings: r[12].map(pairs)
     };
+    $("lmLive").checked = true; $("addrQ").value = r[0];
     if (r[8] != null) $("existCov").value = Math.round(r[8] / 10) * 10;
     $("addrResults").innerHTML = "";
     $("liveStatusMsg").textContent = "Loaded from the built-in TRPA snapshot (" + snap.date + "). Coverage figures are estimates until TRPA verifies the site.";
@@ -1399,7 +1532,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
         allowedCoverageSqft: allowed != null ? Math.round(allowed) : null, existingCoverageSqft: null, elevationFt: null,
         outline: simplifyRing(ring.slice(0, -1), 120).map(toLocal), buildings: [], live: true, apn: apn, bmpCertificate: null, c: c
       };
-      liveLot = lot;
+      liveLot = lot; $("lmLive").checked = true; $("addrQ").value = addr;
       $("existCov").value = "";   // never carry the last parcel's coverage over to this one
       delete $("existCov").dataset.settled;   // no "enter a number" message while the figure is still loading
       $("liveStatusMsg").textContent = "Loaded from TRPA. Checking existing buildings and elevation…";
@@ -1447,7 +1580,9 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
   }
 
   // ---------------- finish level / plan type presets (placeholders until builder bids) ----------------
-  var FINISH_RATE = { basic: 225, standard: 325, premium: 450 };   // "rest of build" $/ft2
+  // "rest of build" $/ft2. Premium was 450; 2026-12-02 the team set the finished premium price at $650/ft2 or more,
+  // and 600 keeps the low end of the premium range at or above that for every standard ADU size.
+  var FINISH_RATE = { basic: 225, standard: 325, premium: 600 };
   function syncCostPresets(e) {
     if (!e || e.target.name === "fl") $("aRest").value = FINISH_RATE[radioVal("fl")] || 225;
     if (!e || e.target.id === "preapp") $("aSoft").value = $("preapp").checked ? 8 : 15;
@@ -1900,23 +2035,30 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     $("locSub").textContent = s.loc.juris === "Town of Truckee" ? "California. Nevada County, not the State of Nevada. Outside the Tahoe Basin, so TRPA coverage rules don't apply." : s.loc.state + " · " + (s.loc.trpa ? "Inside the Tahoe Basin, so TRPA rules apply" : "Outside the Tahoe Basin, so TRPA coverage rules don't apply");
     $("lcField").hidden = !s.loc.trpa || !!s.lot;
     $("caEnergyNote").hidden = s.loc.state !== "CA";
-    var liveMode = radioVal("lotMode") === "live";
-    $("sampleBox").hidden = !s.lot || liveMode;
-    $("liveBox").hidden = !liveMode;
+    var lotMode = radioVal("lotMode"), liveMode = lotMode === "live";
     $("locField").hidden = !!s.lot || liveMode;
     $("lotAreaField").hidden = !!s.lot || liveMode;
+    // An example lot's coverage comes with it; the box to change it waits under Customize the design.
+    $("lotNums").classList.toggle("adv", lotMode === "sample");
+    var ownBtn = '<button type="button" class="linkish" data-lotmode="own">enter your own numbers</button>';
+    $("lotNow").innerHTML = lotMode === "own"
+      ? "<b>Your own numbers</b>, entered below. Search an address above, or " + '<button type="button" class="linkish" data-lotmode="search">pick an example lot</button>' + ", to use TRPA's parcel records instead."
+      : liveMode && s.lot ? "<b>Searched lot</b>, from TRPA's parcel records. You can also " + ownBtn + "."
+      : s.lot ? "<b>" + esc(s.lot.label || "Example lot") + "</b>: an existing lot in " + esc(s.lot.community) + (s.lot.shows ? ", " + esc(s.lot.shows) : "") + ". Search your address to check your own lot, or " + ownBtn + "."
+      : "";
     paintAreaBox("lotArea"); paintAreaBox("existCov");
     Object.keys(PRICE_BOX).forEach(paintPriceBox);
-    $("liveFacts").innerHTML = "";
+    $("lotFacts").innerHTML = "";
     if (s.lot) {
       var L0 = s.lot, facts = [["Community", L0.community + " (" + L0.jurisdiction + ")"], ["Lot size", fmt(L0.lotAreaSqft) + " ft² · " + fmt(L0.lotAreaSqft / 43560, 2) + " acres"]];
-      if (L0.planName || L0.zoning) facts.push(["Plan area", [L0.planName, L0.zoning].filter(Boolean).join(" · ")]);
-      if (L0.coverageBasis === "IPES" && L0.ipesScore != null) facts.push(["Coverage basis", "IPES score " + fmt(L0.ipesScore) + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : "")]);
-      else if (L0.landCapabilityClass) facts.push(["Coverage basis", "Land capability class " + L0.landCapabilityClass + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : "")]);
+      // A third item marks a fact shown only under Customize the design.
+      if (L0.planName || L0.zoning) facts.push(["Plan area", [L0.planName, L0.zoning].filter(Boolean).join(" · "), true]);
+      if (L0.coverageBasis === "IPES" && L0.ipesScore != null) facts.push(["Coverage basis", "IPES score " + fmt(L0.ipesScore) + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : ""), true]);
+      else if (L0.landCapabilityClass) facts.push(["Coverage basis", "Land capability class " + L0.landCapabilityClass + (L0.baseCoveragePct != null ? " · " + fmt(L0.baseCoveragePct, 1) + "% base" : ""), true]);
       if (L0.allowedCoverageSqft != null) facts.push(["Allowed land coverage", fmt(L0.allowedCoverageSqft) + " ft² (TRPA estimate)"]);
       if (L0.existingCoverageSqft != null) facts.push(["Existing land coverage", "≈ " + fmt(L0.existingCoverageSqft) + " ft² (" + (String(L0.id).indexOf("snap-") === 0 ? "TRPA estimate" : "2019 impervious map") + ")"]);
-      if (L0.elevationFt != null) facts.push(["Elevation", fmt(L0.elevationFt) + " ft"]);
-      $(liveMode ? "liveFacts" : "lotFacts").innerHTML = facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + esc(f[1]) + "</dd>"; }).join("");
+      if (L0.elevationFt != null) facts.push(["Elevation", fmt(L0.elevationFt) + " ft", true]);
+      $("lotFacts").innerHTML = facts.map(function (f) { var a = f[2] ? ' class="adv"' : ""; return "<dt" + a + ">" + esc(f[0]) + "</dt><dd" + a + ">" + esc(f[1]) + "</dd>"; }).join("");
     }
     $("cltBanner").hidden = !c.clt;
 
@@ -2166,6 +2308,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     ];
     var allowedCov = s.lot && s.lot.allowedCoverageSqft != null ? s.lot.allowedCoverageSqft : (s.loc.trpa && s.landClass && s.lotArea != null ? s.lotArea * s.landClass.pct / 100 : null);
     var covLeft = allowedCov != null && s.existCov != null ? allowedCov - s.existCov : null;
+    var libSt = [];   // each design's fit on this lot, for the quick size list too
     $("designLib").innerHTML = DESIGNS.map(function (d, i) {
       var o0 = d[5] || {}, ft2 = d[1] * d[2], cov2 = ft2 + (o0.porch ? 8 * d[2] : 0), st = "", cls = "";
       if (s.lot && s.lot.outline && s.lot.outline.length > 2) {
@@ -2178,9 +2321,125 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       } else if (covLeft != null && !(d[3] === "useShed" && shedExemption(s, ft2, 1).eligible) && cov2 > covLeft) { st = "Over coverage"; cls = "warn"; }
       var on = s.L === d[1] && s.W === d[2] && $(d[3]).checked;
       var o = d[5] || {};
+      libSt[i] = st;
       return '<button type="button" data-i="' + i + '"' + (o.key ? ' data-key="' + o.key + '"' : '') + ' aria-pressed="' + on + '"><b>' + d[0] + '</b><span>' + d[1] + ' × ' + d[2] + ' ft · ' + fmt(ft2) + ' ft²</span>' + (o.by ? '<em>' + o.by + '</em>' : '') + (st ? '<i class="' + cls + '">' + st + '</i>' : '') + '</button>';
     }).join("");
     $("designLib").dataset.designs = JSON.stringify(DESIGNS);
+
+    // ---- quick answers: four plain-language cards from the same checks and prices as the full planner
+    var SLT = J.indexOf("South Lake Tahoe") !== -1, WASHOE = J.indexOf("Washoe") !== -1;
+    var noun = adu ? "ADU" : s.use === "workshop" ? "workshop" : "shed";
+    var what = c.n > 1 ? "Two " + noun + "s" : adu ? "An ADU" : "A " + noun;
+    var Q1 = [], rank = { ok: 0, info: 0, warn: 1, bad: 2 }, worst = "ok";
+    var q1 = function (kind, text) { Q1.push([kind, text]); if (rank[kind] > rank[worst]) worst = kind; };
+    // room on the lot
+    if (!s.lot) q1("info", "Search your address or pick an example lot to see where it would fit.");
+    else if (c.place && !c.place.fits) q1("bad", "No spot on this lot fits it at this size, " + SETBACK + " ft from the lot lines and " + SEPARATION + " ft from the house. Try a smaller size.");
+    else if (c.n > 1 && c.place2 && !c.place2.fits) q1("bad", "Only one fits on this lot at this size. Try a smaller size, or one unit.");
+    else if (c.place) q1("ok", "There's room on the lot, " + SETBACK + " ft from the lot lines and " + SEPARATION + " ft from the house. Those two distances are placeholders until local setbacks are connected.");
+    // land coverage
+    var fpNeed = (s.L * s.W + c.porchArea) * c.n;
+    if (covExempt) q1(shedRule.bmp === true ? "ok" : "warn", "A shed on skids this small may be exempt from TRPA land coverage" + (shedRule.bmp === true ? "." : ", once the lot has its stormwater BMPs installed."));
+    else if (!s.loc.trpa) q1("info", s.loc.juris + " sets lot coverage here. TRPA's coverage rules don't apply outside the Tahoe Basin.");
+    else if (covLeft == null || (s.lot && s.lot.coverageUnknown && !s.existCov)) q1("warn", "Land coverage can't be checked yet, because how much of the lot is already covered isn't known. If you know it, type it into Existing land coverage above.");
+    else if (fpNeed <= covLeft) q1("ok", "Land coverage fits. It needs about " + fmt(fpNeed) + " ft², and about " + fmt(covLeft) + " ft² is left by these estimates. TRPA verifies the real figure.");
+    else if (covLeft <= 0) q1("bad", "Over TRPA land coverage. By these estimates the lot already uses all the coverage it's allowed, so new coverage would have to come from removing old paving or buying coverage through TRPA.");
+    else q1("bad", "Over TRPA land coverage. It needs about " + fmt(fpNeed) + " ft², and only about " + fmt(covLeft) + " ft² is left. A smaller size, removing old paving, or buying coverage can close the gap.");
+    if (s.loc.trpa && knownSensitive) q1("warn", "The land is rated sensitive, where TRPA generally doesn't allow new coverage." + (adu ? " An ADU there must be deed-restricted." : ""));
+    // the development right, and local limits
+    if (adu && s.loc.trpa) {
+      if (s.housing === "work") q1("ok", "Rented to the local workforce with a deed restriction, it can use a free TRPA bonus unit if the lot is in TRPA's bonus-unit area.");
+      else q1("info", "It needs a TRPA development right, called a residential unit of use. " + (SLT ? "You can ask the City for one at no cost." : "Ask " + s.loc.juris + " what's available.") + " Pick Local workforce in step 2 to see the deed-restricted path.");
+    }
+    if (adu && c.n > 1) q1("warn", WASHOE ? "Washoe County allows one ADU per parcel, so plan on one." : (s.loc.trpa ? "TRPA allows two ADUs in most areas, but " + s.loc.juris + "'s rules may be stricter." : s.loc.juris + "'s rules may allow only one.") + " Confirm before planning a second.");
+    if (adu && J.indexOf("Douglas") !== -1 && !(s.lotArea >= 43560)) q1("warn", "Douglas County may require a lot of at least 1 acre for an ADU. Confirm with Douglas County Planning.");
+    if (adu && WASHOE) q1("info", "Sources conflict on Washoe County's minimum lot size for an ADU. Confirm with the County.");
+    if (adu && s.loc.state === "CA" && c.area > 1200) q1("bad", "Over California's 1,200 ft² limit for a detached ADU.");
+    else if (adu && SLT && c.area > 850) q1("warn", "South Lake Tahoe caps a detached ADU at 850 ft², or 1,000 ft² with two or more bedrooms.");
+    if (adu && s.loc.state === "CA" && c.ridge > 16) q1("warn", "At " + fmt(c.ridge, 1) + " ft tall, it's above the 16 ft that state ADU law guarantees.");
+    if (adu && s.loc.state === "CA") q1("info", "A 30-ft fire setback may apply in high fire-hazard areas. Ask the building department and fire district in writing.");
+    var VERDICT = { ok: ["ok", "Looks possible"], info: ["ok", "Looks possible"], warn: ["warn", "Maybe: check first"], bad: ["bad", "Not as shown"] }[worst];
+    $("q1v").innerHTML = '<span class="badge ' + VERDICT[0] + '">' + VERDICT[1] + "</span><span>" + esc(what) + " on this lot</span>";
+    $("q1list").innerHTML = Q1.map(function (k) { return '<li class="' + k[0] + '"><span>' + esc(k[1]) + "</span></li>"; }).join("");
+    $("q1foot").textContent = "A screening check, not an approval. " + (s.loc.trpa ? "TRPA and " : "") + s.loc.juris + " make the final call.";
+    // size and count
+    var qs = $("qSize"), match = -1;
+    QSIZES.forEach(function (q, k) {
+      qs.options[k].textContent = q[0] + " · " + fmt(q[1] * q[2]) + " ft²" + (libSt[q[3]] ? " · " + libSt[q[3]].toLowerCase() : "");
+      if (adu && s.L === q[1] && s.W === q[2]) match = k;
+    });
+    var custom = qs.querySelector('option[value="custom"]');
+    if (match < 0) {
+      if (!custom) { custom = document.createElement("option"); custom.value = "custom"; qs.appendChild(custom); }
+      custom.textContent = "Custom · " + s.L + " × " + s.W + " ft · " + fmt(c.area) + " ft²" + (adu ? "" : " " + noun);
+      qs.value = "custom";
+    } else {
+      if (custom) custom.remove();
+      qs.value = String(match);
+    }
+    $("qCount").value = String(s.units === 2 ? 2 : 1);
+    $("qCount").options[0].textContent = "One " + noun;
+    $("qCount").options[1].textContent = "Two " + noun + "s";
+    $("qFor").value = s.housing === "work" ? "work" : "market";
+    $("qForField").hidden = !adu;
+    var n2 = [];
+    if (adu && s.loc.state === "CA") n2.push("California allows a detached ADU of up to 1,200 ft²" + (SLT ? ", and South Lake Tahoe caps it at 850 ft², or 1,000 ft² with two or more bedrooms." : ". Local limits can be lower."));
+    if (adu) n2.push(WASHOE ? "Washoe County allows one ADU per parcel." : s.loc.trpa ? "TRPA allows up to two ADUs on most lots." : "");
+    if (adu && s.loc.state === "CA") n2.push("Just need an extra bedroom? California also allows a junior ADU of up to 500 ft² inside the house. It needs a deed restriction, and the planner doesn't price one yet.");
+    if (!adu) n2.push("This " + noun + " was set under Customize the design. Pick a size above to switch back to an ADU.");
+    $("q2note").textContent = n2.filter(Boolean).join(" ");
+    // cost
+    var finishName = { basic: "rental-grade", standard: "standard", premium: "premium" }[radioVal("fl")] || "rental-grade";
+    var qLow = s.use === "shed" ? times(c.shell, 0.85) : c.low, qHigh = s.use === "shed" ? times(c.shell, 1.2) : c.high;
+    $("q3label").textContent = (s.use === "shed" ? "Dried-in shed" : s.use === "workshop" ? "Turnkey workshop" : "Move-in ready") + (c.n > 1 ? ", both units" : "");
+    $("q3price").textContent = c.clt ? "Pending CLT pricing" : qLow == null ? NO_PRICE : money(qLow) + "–" + money(qHigh);
+    $("qFin").value = radioVal("fl") || "basic";
+    $("qFinField").hidden = s.use === "shed";
+    var perFt = function (v) { return "$" + fmt(Math.round(v / c.totalArea / 10) * 10); };
+    $("q3sub").textContent = c.clt || qLow == null ? "" : (s.use === "shed"
+      ? "Panels, site work, walls, roof and door. Land isn't included."
+      : "About " + perFt(qLow) + "–" + perFt(qHigh) + " per ft² of floor, with " + finishName + " finishes, site work, utility tie-ins to the main house, design and permits. Land isn't included. Or about " + money(c.shell * 0.85) + "–" + money(c.shell * 1.2) + " as a dried-in shell you finish yourself.")
+      + " Prices are placeholders until builders bid real designs.";
+    var saves = adu ? SV.filter(function (k) { return k[0] === "ok"; }).slice(0, 3) : [];
+    $("q3saveLab").hidden = !saves.length;
+    $("q3list").innerHTML = saves.map(function (k) { return '<li class="ok"><span>' + esc(k[1]) + "</span></li>"; }).join("");
+    // paperwork
+    // TRPA's review track. Minor review (Minor Applications and Single Family Dwelling packets, 1/2024) needs a single
+    // parcel outside the shoreland, not visible from the lake or a scenic route, an existing BMP certificate, no new or
+    // relocated coverage on sensitive land, no height above 26 ft and no non-conforming use. Visibility isn't known
+    // here, so the best this can say is "possible".
+    var T = [], tWorst = "ok", tRank = { ok: 0, warn: 1, bad: 2 };
+    var tr = function (kind, html) { T.push([kind, html]); if (tRank[kind] > tRank[tWorst]) tWorst = kind; };
+    if (adu && s.loc.trpa) {
+      var lctx = s.lot && s.lot.ctx, bmpC = s.lot ? s.lot.bmpCertificate : null;
+      var MAP = '<a href="https://gis.trpa.org/permitreview/" target="_blank" rel="noopener">TRPA\'s Project Review Map</a>';
+      if (lctx && lctx.lakefront) tr("bad", "The lot runs to the lake, so it's in the shoreland. That means standard review.");
+      else tr("warn", "The lot has to be outside the shoreland and not visible from the lake or a scenic road. Look it up on " + MAP + ".");
+      if (bmpC === true) tr("ok", "TRPA's map shows a BMP (stormwater) certificate on this parcel.");
+      else if (bmpC === false) tr("bad", "TRPA's map shows no BMP (stormwater) certificate on this parcel. Getting one before you apply keeps Minor review open.");
+      else tr("warn", "It needs a BMP (stormwater) certificate already on file. " + (radioVal("lotMode") === "live" ? 'Check the <a href="https://parcels.laketahoeinfo.org/" target="_blank" rel="noopener">Parcel Tracker</a>.' : "Search your address to see what TRPA's map shows."));
+      tr(knownSensitive ? "bad" : "ok", knownSensitive ? "New coverage on land rated sensitive rules it out." : "The land isn't rated sensitive.");
+      tr(c.ridge > 26 ? "bad" : "ok", "About " + fmt(c.ridge, 0) + " ft tall, " + (c.ridge > 26 ? "over" : "under") + " the 26 ft limit.");
+      if (covLeft != null && fpNeed > covLeft) tr("warn", "Buying coverage through a TRPA transfer may rule it out. Ask TRPA.");
+      if (s.housing !== "work") tr("warn", "If the development right is transferred from another parcel, ask TRPA whether Minor review still applies.");
+    }
+    var TRACK = tWorst === "bad"
+      ? '<span class="badge warn">Standard review</span><span>TRPA checks it\'s complete within 30 days, then decides within 120.</span>'
+      : '<span class="badge ok">Minor review possible</span><span>A decision within 40 days of a complete application, instead of up to 120.</span>';
+    $("q4more").hidden = !T.length;
+    $("q4trackList").innerHTML = T.map(function (k) { return '<li class="' + k[0] + '"><span>' + k[1] + "</span></li>"; }).join("");
+    var steps = [];
+    if (adu) {
+      if (s.loc.trpa) steps.push("<b>TRPA</b> first. It reviews land coverage and the development right, then approves the plans." + (SLT ? " If you use the City's free development right, ask the City whether this step changes." : "") + '<span class="qa-track">' + TRACK + "</span>");
+      steps.push("<b>" + esc(s.loc.juris) + "</b> for the building permit" + (s.loc.trpa ? ", with TRPA's approved plans." : "."));
+      steps.push("<b>Your water and sewer provider, and your fire district</b> where it reviews plans, for connections and fire sign-off.");
+    }
+    $("q4steps").innerHTML = steps.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+    $("q4steps").hidden = !steps.length;
+    var qHref = handoffUrl(s, c);
+    $("q4note").textContent = !qHref ? "The Permit Navigator doesn't cover " + s.loc.juris + " yet. Ask its planning and building office what to file." : adu ? "The packet names the providers it knows for your area." : "The packet lists who reviews a " + noun + " on this lot, in order.";
+    $("q4handoff").hidden = !qHref;
+    if (qHref) $("q4link").href = qHref;
 
     if (NAV_URL) {
       var navHref = handoffUrl(s, c);
@@ -3351,7 +3610,7 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
     var done = false, run = function () { if (done) return; done = true; pending = 0; update(); };
     requestAnimationFrame(run); setTimeout(run, 120);
   }
-  // the home isn't drawn until the visitor places a design, so nothing looks already built
+  // the home is drawn once a design is placed; the page places the standard ADU at load (end of this script)
   var homePlaced = false, homeMorph = false, manualPlace = null;
   function placeDesign() {
     if (homePlaced) return false;
@@ -3487,7 +3746,27 @@ footer { margin-top: 28px; font-size: 12.5px; color: var(--muted); max-width: 90
       if (b) b.click(); else if (++tries < 40) setTimeout(pick, 100);
     })();
   })();
+  // "Customize the design" shows every other option and the builder's workup (class adv). The head script set
+  // the starting state; the browser remembers each later choice.
+  function setCustom(open, remember) {
+    document.documentElement.classList.toggle("custom-open", open);
+    $("customizeBtn").setAttribute("aria-expanded", String(open));
+    if (remember) try { localStorage.setItem("tahoePlannerCustomize", open ? "1" : "0"); } catch (e) {}
+  }
+  setCustom(document.documentElement.classList.contains("custom-open"), false);
+  $("customizeBtn").addEventListener("click", function () { setCustom(!document.documentElement.classList.contains("custom-open"), true); });
+  // A link in the quick answers to something in the full planner opens it there.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-show]"), t = b && $(b.getAttribute("data-show"));
+    if (!t) return;
+    setCustom(true, true);
+    if (t.tagName === "DETAILS") t.open = true;
+    t.scrollIntoView({ block: "start" });   // not "smooth", which some browsers skip for a section that was hidden a moment ago
+  });
+
   if (!three) $("stageFallback").hidden = false;
+  // A standard one-bedroom ADU is on the lot from the start, so the quick answers have something to answer about.
+  placeDesign();
   update();
 })();
 </script>
