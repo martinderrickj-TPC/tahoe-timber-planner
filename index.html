@@ -61,6 +61,7 @@ try {
   --stage-grid: #b3c2c5;
   --stage-grid-major: #8fadb1;
   --stage-ground: #d5ddd8;
+  --ov-bg: #dfe5e3; --ov-lake: #2b6b93; --ov-state: rgba(34, 39, 36, 0.62);
 
   --font-display: "Sora", -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body: "Sofia Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -76,6 +77,7 @@ try {
     --ok: #8fcaa6; --ok-bg: #1c3127; --warn: #e3b47c; --warn-bg: #3a2b19;
     --bad: #ef9c8a; --bad-bg: #3d201c; --info: #a9c3cb; --info-bg: #1f2a2d;
     --stage-bg: #1a201d; --stage-grid: #313b37; --stage-grid-major: #4a5a57; --stage-ground: #222a26;
+    --ov-bg: #1b211e; --ov-lake: #1f5577; --ov-state: rgba(228, 229, 229, 0.6);
     --shadow-sm: 0 1px 3px #00000059;
   }
 }
@@ -87,6 +89,7 @@ try {
   --ok: #8fcaa6; --ok-bg: #1c3127; --warn: #e3b47c; --warn-bg: #3a2b19;
   --bad: #ef9c8a; --bad-bg: #3d201c; --info: #a9c3cb; --info-bg: #1f2a2d;
   --stage-bg: #1a201d; --stage-grid: #313b37; --stage-grid-major: #4a5a57; --stage-ground: #222a26;
+  --ov-bg: #1b211e; --ov-lake: #1f5577; --ov-state: rgba(228, 229, 229, 0.6);
   --shadow-sm: 0 1px 3px #00000059;
 }
 
@@ -160,6 +163,92 @@ p { margin: 0; }
   .stage-foot .chip-float { font-size: 12px; padding: 4px 10px; }
 }
 .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+/* whole-lake map over the 3D view; it zooms to the lot, then fades away */
+.ov { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: var(--ov-bg); transition: opacity 0.6s ease; touch-action: pan-y; cursor: grab; outline: none; container-type: size; }
+.ov.ov-grab { cursor: grabbing; }
+.ov:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
+.ov.ov-fade { opacity: 0; pointer-events: none; }
+.ov > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ov-lake { fill: var(--ov-lake); stroke: var(--ov-lake); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ov-halo, .ov-trpa { fill: none; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ov-halo { stroke: rgba(0, 0, 0, 0.45); stroke-width: 4.5; }
+.ov-trpa { stroke: #f2c14e; stroke-width: 2.25; }
+.ov-state { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 1.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.ov-state.halo { stroke: rgba(0, 0, 0, 0.5); stroke-width: 3.5; }
+.ov-lot { fill: rgba(242, 193, 78, 0.2); stroke: #f2c14e; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ov-pins { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.3s; }
+.ov-pin { pointer-events: auto; position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: #1a4421; color: #fff; font: 700 12px/1 var(--font-body); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.ov-pin[aria-current="true"] { width: 32px; height: 32px; background: #f2c14e; color: #1b1b1b; font-size: 14px; z-index: 1; }
+.ov-pin:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ov-pin.live { width: 18px; height: 18px; pointer-events: none; }
+.ov-tag { position: absolute; transform: translate(24px, -50%); white-space: nowrap; pointer-events: none; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--raised); color: var(--text); box-shadow: var(--shadow-sm); }
+.ov-tag.flip { transform: translate(calc(-100% - 24px), -50%); }
+.ov-tag.below { transform: translate(-50%, 22px); }
+.ov-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; color: #fff; font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.45); }
+.ov-label.lake { font-size: 15px; font-style: italic; font-weight: 600; letter-spacing: 0.03em; text-transform: none; }
+.ov-label.west { transform: translate(-100%, -50%); }
+.ov-label.east { transform: translate(0, -50%); }
+.ov-top, .ov-foot { position: absolute; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+.ov-top { top: 12px; align-items: flex-start; }
+.ov-foot { bottom: 12px; }
+.ov-foot > * { pointer-events: auto; }
+.ov-legend i { display: inline-block; width: 18px; border-top: 3px solid #f2c14e; vertical-align: middle; margin: -2px 6px 0 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.ov-go { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; border-radius: var(--r-sm); border: 0; background: var(--brand-fill); color: var(--on-brand); cursor: pointer; box-shadow: var(--shadow-sm); }
+.ov-go:disabled { opacity: 0.6; cursor: default; }
+.ov-credit { position: absolute; right: 8px; bottom: 4px; font-size: 10.5px; color: var(--muted); pointer-events: none; }
+.stage.ov-on .stage-bar, .stage.ov-on .stage-foot { visibility: hidden; }
+.ov-top > * { pointer-events: auto; }
+/* the "Room for ADU beds" layer: a switch, the total and how it's counted, a heat map, and a dot per lot up close */
+.ov-left { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(310px, calc(100% - 52px)); }
+.ov-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; position: relative; }
+.ov-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ov-switch .sw { flex: none; position: relative; width: 30px; height: 18px; border-radius: 999px; background: var(--muted); transition: background 0.15s; }
+.ov-switch .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); transition: transform 0.15s; }
+.ov-switch input:checked + .sw { background: var(--brand-fill); }
+.ov-switch input:checked + .sw::after { transform: translateX(12px); }
+.ov-switch input:focus-visible + .sw { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ov-beds { background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-sm); font-size: 12.5px; line-height: 1.45; cursor: auto; }
+.ov-beds-row { flex: 0 0 100%; display: flex; pointer-events: none; }
+.ov-beds-row > * { pointer-events: auto; }
+.ov-beds { max-width: min(300px, 100%); }
+.ov-beds summary { display: block; cursor: pointer; padding: 6px 12px 7px; list-style: none; min-width: 210px; }
+.ov-beds summary::-webkit-details-marker { display: none; }
+.ov-beds > summary::after, .ov-beds[open] > summary::after { content: none; }
+.ov-beds summary b::after { content: " \25BE"; font-weight: 400; color: var(--muted); }
+.ov-beds[open] summary b::after { content: " \25B4"; }
+.ov-ramp { display: block; width: 100%; height: 8px; margin: 5px 0 2px; border-radius: 4px; background: linear-gradient(90deg, rgba(253, 217, 189, 0.5), #f9a066 25%, #f47230 50%, #c8500f 75%, #8f3207); }
+.ov-ramp-l { display: flex; justify-content: space-between; gap: 8px; width: 100%; font-size: 11px; color: var(--muted); }
+.ov-beds-body { padding: 0 12px 10px; max-height: min(38vh, 280px); max-height: min(280px, calc(100cqh - 200px)); overflow-x: hidden; overflow-y: auto; }
+/* the corners sit above the pins; an open explainer also hides the side arrows */
+.ov-top, .ov-foot { z-index: 3; }
+.stage.ov-on.beds-open .lot-nav { visibility: hidden; }
+.ov-beds-body p { margin: 0 0 8px; }
+.ov-dot-key { display: flex; flex-direction: column; gap: 3px; }
+.ov-dot-key i { display: inline-block; vertical-align: middle; margin: -2px 8px 0 2px; border-radius: 50%; background: #c8500f; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(0, 0, 0, 0.25); }
+.ov-beds-table { width: 100%; border-collapse: collapse; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.ov-beds-table th, .ov-beds-table td { padding: 2px 0; text-align: left; border-bottom: 1px solid var(--border); }
+.ov-beds-table th { font-weight: 600; color: var(--muted); }
+.ov-beds-table .num { text-align: right; padding-left: 10px; }
+.ov-beds-table tr.total td { font-weight: 700; border-bottom: 0; }
+.ov-beds-src { font-size: 11px; color: var(--muted); }
+.ov-dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ov.on-dot { cursor: pointer; }
+.ov-tip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); max-width: 240px; padding: 5px 9px; border-radius: var(--r-sm); background: var(--raised); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-sm); font-size: 12px; line-height: 1.35; }
+.ov-tip b { display: block; }
+.ov-zoom { margin-left: auto; display: flex; flex-direction: column; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--border); background: var(--raised); box-shadow: var(--shadow-sm); }
+.ov-zoom button { width: 34px; height: 34px; padding: 0; border: 0; background: transparent; color: var(--text); font: 600 20px/1 var(--font-body); cursor: pointer; display: grid; place-items: center; }
+.ov-zoom button + button { border-top: 1px solid var(--border); }
+.ov-zoom button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.ov-here { visibility: hidden; }
+.ov-toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: rgba(20, 24, 22, 0.85); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+.ov-toast.show { opacity: 1; }
+/* previous and next example lot, on the map and in the 3D view */
+.lot-nav { position: absolute; top: 50%; z-index: 3; transform: translateY(-50%); width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--raised); color: var(--text); box-shadow: var(--shadow-sm); cursor: pointer; }
+.lot-nav.prev { left: 10px; }
+.lot-nav.next { right: 10px; }
+.lot-nav:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.stage-bar { z-index: 4; }
+@media (max-width: 560px) { .ov-hint { display: none; } }
 @media (pointer: coarse) { .stage canvas { touch-action: pan-y; } .stage.orbit-on canvas { touch-action: none; } }
 .stage-fallback { pointer-events: none; position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--text); }
 .stage-bar {
@@ -394,6 +483,58 @@ html:not(.custom-open) .adv { display: none !important; }
   <main class="app">
     <section class="stage" id="stage" aria-label="3D model of the design">
       <div class="stage-fallback" id="stageFallback" hidden>The 3D view could not start in this browser. All the numbers below still update.</div>
+      <div class="ov" id="ov" role="region" tabindex="0" aria-label="Map of the Lake Tahoe Basin. Arrow keys move it, plus and minus zoom." hidden>
+        <svg id="ovSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true">
+          <defs><clipPath id="ovClip" clipPathUnits="userSpaceOnUse"><path id="ovClipPath" d=""/></clipPath></defs>
+          <path id="ovLake" class="ov-lake" d=""/>
+          <image id="ovImg" href="basin.webp" x="0" y="0" width="35284" height="71110" preserveAspectRatio="none"/>
+          <g id="ovInsets"></g>
+          <g id="ovDetail" clip-path="url(#ovClip)"></g>
+          <image id="ovHeat" x="0" y="0" width="1" height="1" preserveAspectRatio="none" clip-path="url(#ovClip)" display="none"/>
+          <path id="ovLakeTop" class="ov-lake" d=""/>
+          <path id="ovStateHalo" class="ov-state halo" d=""/>
+          <path id="ovState" class="ov-state" d=""/>
+          <path id="ovHalo" class="ov-halo" d=""/>
+          <path id="ovTrpa" class="ov-trpa" d=""/>
+          <path id="ovLot" class="ov-lot" d=""/>
+        </svg>
+        <canvas class="ov-dots" id="ovDots" aria-hidden="true"></canvas>
+        <div class="ov-pins" id="ovLabels"></div>
+        <div class="ov-pins" id="ovPins"></div>
+        <div class="ov-tip" id="ovTip" hidden></div>
+        <div class="ov-top">
+          <div class="ov-left">
+            <span class="chip-float ov-legend"><i></i>TRPA boundary</span>
+            <label class="chip-float ov-switch"><input type="checkbox" role="switch" id="ovBeds"><span class="sw" aria-hidden="true"></span>Room for ADU beds</label>
+          </div>
+          <div class="ov-zoom" role="group" aria-label="Map zoom">
+            <button type="button" id="ovIn" aria-label="Zoom in" title="Zoom in">+</button>
+            <button type="button" id="ovOut" aria-label="Zoom out" title="Zoom out">&minus;</button>
+            <button type="button" id="ovFit" aria-label="Show the whole lake" title="Whole lake"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+          </div>
+        </div>
+        <div class="ov-foot">
+          <div class="ov-beds-row" hidden>
+              <details class="ov-beds" id="ovBedsInfo" hidden>
+                <summary><b id="ovBedsSum">Loading…</b><span class="ov-ramp" aria-hidden="true"></span><span class="ov-ramp-l"><span>0</span><span id="ovBedsCap"></span></span></summary>
+                <div class="ov-beds-body">
+                  <p class="ov-dot-key"><span><i style="width:8px;height:8px"></i>1 bed: room for a studio or one-bedroom ADU</span><span><i style="width:12px;height:12px"></i>2 beds: room for a two-bedroom ADU</span></p>
+                  <p>Zoom in to see each lot, and click a dot to check that lot in the planner.</p>
+                  <p><b>How it's counted.</b> Privately owned single-family and multi-family lots. For each, TRPA's estimate of allowed land coverage minus the impervious surface TRPA mapped from aerial photos. A lot counts if at least 320 ft² is left, room for the planner's smallest studio. 720 ft² or more counts as a two-bedroom ADU, or 2 beds. One single-story ADU per lot.</p>
+                  <p><b>A high-end screening number.</b> It doesn't check setbacks, slope, stream zones, scenic rules, local ADU limits, utilities, or whether an owner wants one. Coverage that could be bought or transferred isn't counted. TRPA decides each lot.</p>
+                  <table class="ov-beds-table"><thead><tr><th scope="col">Jurisdiction</th><th scope="col" class="num">Lots</th><th scope="col" class="num">Beds</th></tr></thead><tbody id="ovBedsRows"></tbody></table>
+                  <p class="ov-beds-src" id="ovBedsSrc"></p>
+                </div>
+              </details>
+          </div>
+          <button type="button" class="ov-go" id="ovGo">Zoom to the lot</button>
+          <span class="hint ov-hint" id="ovHint">Drag to move · Ctrl/⌘ + scroll to zoom · click a letter</span>
+        </div>
+        <span class="ov-toast" id="ovToast" aria-hidden="true"></span>
+        <span class="ov-credit">Aerial photo: TRPA, 2018</span>
+      </div>
+      <button type="button" class="lot-nav prev" id="lotPrev" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button>
+      <button type="button" class="lot-nav next" id="lotNext" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4l6 6-6 6"/></svg></button>
       <div class="stage-bar">
         <div class="toggles" role="group" aria-label="View options">
           <button class="tbtn adv" id="viewExterior" aria-pressed="true" type="button">Exterior</button>
@@ -402,6 +543,7 @@ html:not(.custom-open) .adv { display: none !important; }
           <button class="tbtn" id="replayBuild" type="button">Build it</button>
           <button class="tbtn" id="turnBtn" type="button" hidden>Turn 90°</button>
           <button class="tbtn" id="spinToggle" type="button">Freeze</button>
+          <button class="tbtn" id="lakeBtn" type="button">Whole lake</button>
         </div>
         <details class="ctx-pop" id="ctxPop" hidden>
           <summary>Surroundings</summary>
@@ -1231,10 +1373,19 @@ html:not(.custom-open) .adv { display: none !important; }
     if (/^(no ?name|unnamed)$/i.test(t)) return "";   // TRPA's placeholder for streets without a name
     return t.toLowerCase().replace(/\b[a-z]/g, function (m) { return m.toUpperCase(); }).replace(/\b(Us|Sr)\b/g, function (m) { return m.toUpperCase(); });
   }
-  function loadContext(lot, c, seq) {
-    // about 560 ft around the lot's center, or the whole lot plus 360 ft for big parcels (capped)
+  // the window around a lot, in meters: about 560 ft around its center, or the whole lot plus 360 ft for big parcels (capped)
+  function lotWindow(lot) {
     var half = 0; (lot.outline || []).forEach(function (v) { half = Math.max(half, Math.abs(v[0]), Math.abs(v[1])); });
-    var R = Math.min(450, Math.max(170, half / M2FT + 110)), env = [c[0] - R, c[1] - R, c[0] + R, c[1] + R].join(",");
+    return Math.min(450, Math.max(170, half / M2FT + 110));
+  }
+  // TRPA's 2018 aerial photo of that window, and a wide one about 2.4 km across at 2.3 m per pixel
+  function lotPhotos(lot) {
+    var c = lot.c, R = lotWindow(lot);
+    var url = function (h, size) { return TRPA + "2018_Imagery/MapServer/export?bbox=" + [c[0] - h, c[1] - h, c[0] + h, c[1] + h].join(",") + "&bboxSR=26910&imageSR=26910&size=" + size + "," + size + "&format=jpg&f=image"; };
+    return { photo: { half: R * M2FT, url: url(R, Math.min(2048, Math.round(2 * R / 0.22))) }, photoWide: { half: 1200 * M2FT, url: url(1200, 1024) } };
+  }
+  function loadContext(lot, c, seq) {
+    var R = lotWindow(lot), env = [c[0] - R, c[1] - R, c[0] + R, c[1] + R].join(",");
     var toLocal = function (q) { return [(q[0] - c[0]) * M2FT, (q[1] - c[1]) * M2FT]; };
     var q = function (path, fields, extra) {
       var p = { where: "1=1", geometry: env, geometryType: "esriGeometryEnvelope", inSR: 26910, spatialRel: "esriSpatialRelIntersects", outFields: fields, returnGeometry: "true", outSR: 26910 };
@@ -1298,10 +1449,8 @@ html:not(.custom-open) .adv { display: none !important; }
       var zr = [ctx.sezRel, ctx.floodRel].filter(function (z) { return z && z.d < 300; }).sort(function (a, b) { return a.d - b.d; })[0];
       if (zr) { var zn = nearestOn([zr.a.ring], [0, 0], true); ctx.zoneVec = [zn.x, zn.y]; }
       // TRPA's 2018 aerial photo of the same window, laid on the ground in the 3D view
-      var px = Math.min(2048, Math.round(2 * R / 0.22));
-      var photoUrl = function (h, size) { return TRPA + "2018_Imagery/MapServer/export?bbox=" + [c[0] - h, c[1] - h, c[0] + h, c[1] + h].join(",") + "&bboxSR=26910&imageSR=26910&size=" + size + "," + size + "&format=jpg&f=image"; };
-      ctx.photo = { half: halfFt, url: photoUrl(R, px) };
-      ctx.photoWide = { half: 1200 * M2FT, url: photoUrl(1200, 1024) };   // about 2.4 km across at 2.3 m per pixel
+      var photos = lotPhotos(lot);
+      ctx.photo = photos.photo; ctx.photoWide = photos.photoWide;
       loadTerrain(lot, ctx, c, R);   // the ground's shape arrives on its own, after the surroundings
       // access: a mapped driveway on this lot and the street it reaches, or else the nearest street
       var named = ctx.streets.filter(function (st) { return st.name; }), best = null;
@@ -3127,9 +3276,26 @@ html:not(.custom-open) .adv { display: none !important; }
     }
     $("replayBuild").hidden = reduceMotion;
 
+    // Arriving from the whole-lake map: start high above and well back, then settle into the usual view.
+    var intro = null;
+    function playIntro() {
+      if (!controls || reduceMotion) return;
+      var t = controls.target.clone();
+      intro = { t0: performance.now(), target: t, sph: new THREE.Spherical().setFromVector3(camera.position.clone().sub(t)) };
+    }
+    function stepIntro() {
+      var k = Math.min(1, (performance.now() - intro.t0) / 1500), e = 1 - Math.pow(1 - k, 3), sp = intro.sph;
+      var v = new THREE.Vector3().setFromSpherical(new THREE.Spherical(sp.radius * (1 + 3 * (1 - e)), sp.phi * (0.25 + 0.75 * e), sp.theta));
+      camera.position.copy(intro.target).add(v);
+      camera.lookAt(intro.target);
+      if (k >= 1) intro = null;
+    }
+    if (controls) renderer.domElement.addEventListener("pointerdown", function () { intro = null; });
+
     (function loop() {
       requestAnimationFrame(loop);
       if (controls) controls.update();
+      if (intro) stepIntro();
       if (!reduceMotion) mats.domeOk.opacity = mats.domeWarn.opacity = 0.33 + 0.08 * Math.sin(performance.now() / 450);
       if (terr) { var cg = heightAt(camera.position.x, -camera.position.z) + 6; if (camera.position.y < cg) camera.position.y = cg; }   // never under the ground
       if (anim) stepAnim();
@@ -3148,7 +3314,7 @@ html:not(.custom-open) .adv { display: none !important; }
     return { scene: scene, group: group, site: site, mats: mats, camera: camera, controls: controls, lastLot: undefined, clad: clad, cladKind: null, setContext: setContext, ctxKey: null,
              heightAt: heightAt, hasTerrain: function () { return !!terr; }, sun: sun, setLotTint: setLotTint,
              setDragHooks: function (h) { dragHooks = h; },
-             playBuild: playBuild, cancelAnim: cancelAnim, getGrid: function () { return grid; } };
+             playBuild: playBuild, cancelAnim: cancelAnim, playIntro: playIntro, getGrid: function () { return grid; } };
   }
 
   function box(w, h, d, mat, x, y, z, cast) {
@@ -3624,6 +3790,7 @@ html:not(.custom-open) .adv { display: none !important; }
     var c = compute(s);
     render(s, c);
     build(s, c);
+    if (ov) ovSync(s);
   }
 
   document.querySelectorAll("input, select").forEach(function (el) {
@@ -3763,6 +3930,423 @@ html:not(.custom-open) .adv { display: none !important; }
     if (t.tagName === "DETAILS") t.open = true;
     t.scrollIntoView({ block: "start" });   // not "smooth", which some browsers skip for a section that was hidden a moment ago
   });
+
+  // ---------------- whole-lake map: the TRPA region first, then a zoom down to the lot ----------------
+  // Map units are UTM zone 10N meters, x east from OV_X0 and y south from the region's top edge. basin.webp is
+  // TRPA's 2018 aerial of the region with the lake and everything outside TRPA's boundary made transparent; the
+  // lake is drawn under it (and over the lot's sharper photos) from lake.json, so the shore lines up everywhere.
+  var OV_X0 = 736669, OV_Y0 = 4287193, OV_W = 35284, OV_H = 71110, OV_Y1 = OV_Y0 + OV_H;
+  // TRPA Boundary (Boundaries/MapServer/4, simplified to about 40 m), as [east, north] meters from OV_X0, OV_Y0
+  var OV_TRPA = [21628,64936,21813,64725,21978,64683,22369,64953,22552,65177,22551,65504,22744,65886,23183,65743,23446,65815,23665,66128,24022,66279,24211,66540,24658,66590,25522,66268,25675,66435,25746,66656,26182,66968,26081,67292,26264,67489,26273,67790,26392,67956,26458,68298,26608,68466,26768,68528,26578,68803,26543,69022,26762,69902,26902,70110,27876,69842,28161,69857,28280,69739,28551,69625,28732,69341,28541,68712,28418,67942,28521,67729,28692,67535,28925,67424,29279,67418,29367,66791,29525,66527,29902,66526,30451,66657,30918,66405,30861,66236,31039,66001,30933,65581,31107,65435,31150,65030,30905,64883,30798,64688,30512,64490,30823,64053,30934,63651,30719,63292,30751,63078,30672,62850,30766,62574,30664,62269,30693,61824,30346,60341,30666,60209,30804,60220,31069,60005,31151,59545,30846,58723,30502,58339,30347,57321,30211,57169,30122,56652,30318,56189,30615,55975,30640,55840,30834,56003,31018,55969,31104,55688,31390,55443,31539,55104,32178,55106,32339,54576,32288,54181,32391,54229,32608,54190,32554,53969,32405,53746,32450,52872,32468,52742,32687,52582,32712,52493,32373,52103,32265,51760,32535,51371,32654,51304,32518,50973,32523,50133,32381,49786,32276,49674,32077,49619,31781,49223,31507,48592,31091,48237,31201,48143,31145,47993,31310,47791,31219,47571,31001,47347,31135,47201,31387,46637,31674,46466,31748,46254,31616,44984,31699,44921,31819,44498,32003,44174,31988,44001,32547,43777,32818,43523,33276,43401,33331,43256,32959,43134,32771,43004,32701,42567,32524,42518,32241,42312,32192,42187,32195,41210,32359,40832,32224,40655,32216,40385,32541,39596,32973,39128,33236,38989,32879,38828,32251,38195,32453,37839,32733,37816,32727,37516,32476,36887,32581,36718,32883,36488,33052,35876,32714,35327,32718,34366,32871,34073,32672,33432,32848,33253,33085,33261,33453,33012,33723,33035,33750,32815,33575,32446,33297,32318,33145,32143,32863,31975,32908,31985,32830,31757,32866,31272,33061,30774,32964,30658,33160,30519,33066,30091,32936,30027,32698,29589,32739,29460,32541,29214,32512,28681,32356,28142,32106,27948,31374,27705,31399,27420,31581,27276,31668,26827,31614,26151,31791,26097,32131,25630,32287,25593,32347,25447,32711,25232,32800,25105,33037,25181,33060,25114,33159,25133,33308,24840,33338,24533,33595,23969,33597,23638,33827,23326,33932,23058,33782,22753,33598,22642,33526,22458,33862,22107,33911,21808,33999,21669,33765,21245,33735,21029,33217,20774,33724,20418,34109,20358,34284,19909,34255,19624,34028,19134,33858,18972,33665,18925,33447,18637,33244,18530,33060,18319,32881,18239,32319,18342,32176,18230,31841,18126,31762,17944,31730,17240,31635,16930,31706,16621,31686,15747,31417,15502,30594,15287,30445,15161,30438,14820,30366,14690,30637,14273,29823,13570,29740,13414,29756,13225,29577,13145,29364,12646,28816,12075,28726,11458,29029,11361,29120,11152,28972,10983,28850,10621,28628,10477,28502,10275,28433,10128,28444,9770,28042,9633,27820,9431,27456,9412,27251,9192,26995,9105,26766,9135,26585,8699,26729,8233,26505,7763,26127,7589,25764,7632,25586,7451,25538,6999,25313,6529,25509,6218,25533,5879,25359,4997,25112,4691,25410,4344,25456,3793,25290,3546,25180,3081,25402,2336,25256,2122,25263,1925,25055,1640,24824,1515,24560,1486,23944,1031,23805,1000,23589,1056,23142,1462,22934,1448,22740,1517,22314,1907,22125,2123,21869,2833,21677,3045,21326,3246,21210,3489,21102,4034,20876,4326,20653,4470,20289,4507,19567,4872,19508,5559,19343,5869,19368,6000,19703,6334,19507,6582,19548,6911,19934,7131,19990,7436,19929,7552,19973,7782,19893,8003,19751,8257,19589,8338,19440,8574,19508,8907,19636,9146,19625,9470,19766,9828,19737,10116,19509,10394,19193,10513,19207,10963,19679,11459,19765,11752,19913,11868,20046,11917,20410,11895,20832,12226,21216,12323,21373,12437,21337,12828,21293,12949,21173,13022,21294,13371,21211,13579,21248,13857,21203,14079,20790,14587,20546,14778,19986,15056,19621,14983,18907,14983,18551,15087,18427,14976,18239,14947,17989,14976,17775,15093,17345,15101,16928,14953,16284,14914,15457,14627,15216,14635,14910,15049,14710,15071,14569,15174,14388,15590,14460,15925,14443,16187,14285,16438,14194,16802,13980,17262,13815,17499,13414,17652,13144,17943,13035,18253,13028,18490,12835,18611,12820,18744,12508,18846,12184,19078,11764,18946,11639,18996,11516,19220,11330,19259,11114,19645,10747,19875,10694,20177,10467,20373,10417,20601,10305,20681,10187,21250,10267,22016,10394,22383,9996,22911,10020,23290,9458,23925,9340,24459,9155,24837,9226,25085,9432,25413,9942,25674,10659,26175,10634,26604,10548,26870,10334,27210,10367,27461,10203,27715,10271,27894,10301,28411,10566,28542,10932,28934,11026,29280,11034,29651,10905,29923,10314,30136,10286,30309,10085,30494,10036,30903,9715,31220,9468,31362,9244,31424,9159,31266,8876,31024,8479,30921,7576,31246,7220,31502,6787,32286,6439,32566,6376,32984,6129,33377,5884,34030,5428,34593,5389,34823,5148,35318,5199,35590,6104,36072,6627,36586,6480,36863,6115,37304,6115,37689,6314,38315,6298,38461,6081,38631,5686,38601,5599,38671,5516,39421,5625,39713,5624,40156,5752,40617,4923,40060,4656,40084,4066,40338,3908,40277,3438,40328,2873,40633,2887,41405,2710,41707,2314,41855,2132,42057,1815,42111,1490,42384,1109,42391,1000,42549,1093,42892,1197,43037,1188,43237,1362,43620,1268,44042,1298,44195,1557,44339,1902,44430,2256,44754,2297,44851,2254,45225,2363,45502,2521,45693,2353,45817,2181,46073,1959,46142,1758,46316,1504,46593,1255,47035,1552,47528,1609,48072,1289,48796,1280,49519,1408,49643,1848,49664,2330,50013,2424,50260,2823,50652,2920,50972,3141,50836,3521,50902,3613,51014,3643,51412,3861,51292,4464,51233,4389,53641,7752,53786,7675,54246,7758,54475,6695,54553,6750,55273,6666,55426,6869,55798,6786,55959,6790,56153,6651,56435,6820,56764,6779,57079,7084,57194,7054,57465,7658,57685,7879,57657,8281,57746,8582,57660,9138,57728,9232,57823,9451,57879,9820,57904,9908,58049,9918,58252,9702,58928,9876,59302,9948,59963,10130,60225,10490,60235,11197,60591,11504,61142,11595,61183,12225,61216,12891,61447,13404,61510,13672,61471,14139,61613,14417,61868,14656,62333,14886,62607,15498,62532,15976,62667,16619,62973,16968,63069,17146,63257,17498,63410,17816,64027,17707,64301,17745,64867,17822,64936,18362,64921,18493,64991,18756,65306,19238,65445,19304,65767,19208,66123,19577,66073,20034,66271,20643,66174,20719,66012,20967,65909,21231,65601,21628,64936];
+  // the California-Nevada line: due north from 39°N 120°W, then the oblique line toward the Colorado River
+  var OV_STATE = [[21476, 83819], [23131, 33866], [47171, 12476]];
+  var ov = { el: $("ov"), svg: $("ovSvg"), on: false, mode: "full", view: null, raf: 0, timer: 0, flying: false, lotId: undefined, prevLot: null, built: false, pins: [], labels: [], insetKey: "", lotKey: "" };
+  var ovReduce = false, ovCoarse = false;
+  try { ovReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; ovCoarse = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function ovPath(pts) { return pts.map(function (p, i) { return (i ? "L" : "M") + Math.round(p[0]) + " " + Math.round(p[1]); }).join("") + "Z"; }
+  function ovPt(e, n) { return [e - OV_X0, OV_Y1 - n]; }
+  (function () {
+    var ring = [];
+    for (var i = 0; i + 1 < OV_TRPA.length; i += 2) ring.push([OV_TRPA[i], OV_H - OV_TRPA[i + 1]]);
+    $("ovHalo").setAttribute("d", ovPath(ring)); $("ovTrpa").setAttribute("d", ovPath(ring)); $("ovClipPath").setAttribute("d", ovPath(ring));
+    var st = OV_STATE.map(function (p, i) { return (i ? "L" : "M") + p[0] + " " + (OV_H - p[1]); }).join("");
+    $("ovState").setAttribute("d", st); $("ovStateHalo").setAttribute("d", st);
+    getLake().then(function (rings) {
+      if (!rings) return;
+      var d = rings.map(function (r) { return ovPath(r.map(function (q) { return ovPt(q[0], q[1]); })); }).join("");
+      $("ovLake").setAttribute("d", d); $("ovLakeTop").setAttribute("d", d);
+      $("ovLake").setAttribute("fill-rule", "evenodd"); $("ovLakeTop").setAttribute("fill-rule", "evenodd");
+    });
+    // labels, placed in map meters and kept at screen size
+    [["Lake Tahoe", 19341, OV_H - 43743, "lake"], ["CA", 21900, OV_H - 50000, "west"], ["NV", 23300, OV_H - 50000, "east"]].forEach(function (l) {
+      var el = document.createElement("span"); el.className = "ov-label " + l[3]; el.textContent = l[0];
+      $("ovLabels").appendChild(el); ov.labels.push({ el: el, x: l[1], y: l[2] });
+    });
+    SAMPLE_LOTS.forEach(function (lot) {
+      if (!lot.c) return;
+      var b = document.createElement("button"), p = ovPt(lot.c[0], lot.c[1]);
+      b.type = "button"; b.className = "ov-pin"; b.textContent = lot.label.slice(-1);
+      b.setAttribute("data-ex", lot.id); b.title = lot.label + " · " + lot.community + (lot.shows ? " · " + lot.shows : "");
+      b.setAttribute("aria-label", lot.label + ", " + lot.community + ". Fly there.");
+      $("ovPins").appendChild(b); ov.pins.push({ el: b, x: p[0], y: p[1], id: lot.id });
+    });
+    var live = document.createElement("span"); live.className = "ov-pin live"; live.setAttribute("aria-hidden", "true"); live.hidden = true;
+    $("ovPins").appendChild(live); ov.live = { el: live, x: 0, y: 0 };
+    var tag = document.createElement("span"); tag.className = "ov-tag"; tag.hidden = true;
+    $("ovPins").appendChild(tag); ov.tag = { el: tag, x: 0, y: 0, full: "", short: "" };
+    if (ovCoarse) $("ovHint").textContent = "Pinch or + − to zoom · tap a letter";
+  })();
+  // the map fills the stage, so the stage gives its size even while the map is hidden behind the 3D view
+  function ovSize() { var r = $("stage").getBoundingClientRect(); return [Math.max(1, r.width), Math.max(1, r.height)]; }
+  function ovFull() {
+    var sz = ovSize();
+    return { cx: OV_W / 2, cy: OV_H / 2, mpp: Math.max(OV_W * 1.08 / sz[0], OV_H * 1.05 / sz[1]) };
+  }
+  function ovLotView(lot) {
+    var sz = ovSize(), half = 0, p = ovPt(lot.c[0], lot.c[1]);
+    (lot.outline || []).forEach(function (v) { half = Math.max(half, Math.abs(v[0]), Math.abs(v[1])); });
+    half = Math.max(70, half / M2FT * 2);
+    return { cx: p[0], cy: p[1], mpp: half * 2 / Math.min(sz[0], sz[1]) };
+  }
+  // the center stays inside the region, and the zoom runs from a house or two across to a bit past the whole lake
+  function ovClamp(v) {
+    return { cx: Math.min(OV_W, Math.max(0, v.cx)), cy: Math.min(OV_H, Math.max(0, v.cy)), mpp: Math.min(ovFull().mpp * 1.3, Math.max(0.12, v.mpp)) };
+  }
+  function ovApply(v) {
+    ov.view = v;
+    var sz = ovSize(), w = sz[0] * v.mpp, h = sz[1] * v.mpp;
+    ov.svg.setAttribute("viewBox", (v.cx - w / 2) + " " + (v.cy - h / 2) + " " + w + " " + h);
+    var place = function (o) { o.el.style.left = ((o.x - v.cx) / v.mpp + sz[0] / 2) + "px"; o.el.style.top = ((o.y - v.cy) / v.mpp + sz[1] / 2) + "px"; };
+    ov.pins.forEach(place); ov.labels.forEach(place); place(ov.live); place(ov.tag);
+    // the lot's name goes on whichever side of its pin has room, or under it, kept inside the map
+    // (a narrow map gets just the town name before the name moves under the pin)
+    if (!ov.tag.el.hidden) {
+      var tag = ov.tag.el, tx = (ov.tag.x - v.cx) / v.mpp + sz[0] / 2;
+      var side = function () { var tw = tag.offsetWidth; return tx + 24 + tw <= sz[0] - 54 ? "right" : tx - 24 - tw >= 54 ? "left" : ""; };   // clear of the arrows and zoom buttons
+      if (tag.textContent !== ov.tag.full) tag.textContent = ov.tag.full;
+      var at = side();
+      if (!at && ov.tag.short) { tag.textContent = ov.tag.short; at = side(); }
+      tag.classList.toggle("flip", at === "left"); tag.classList.toggle("below", !at);
+      if (!at) tag.style.left = Math.min(sz[0] - 54 - tag.offsetWidth / 2, Math.max(54 + tag.offsetWidth / 2, tx)) + "px";
+    }
+    // place names give way as the map closes in; every pin stays, except that up close the current
+    // lot's own outline takes over from its pin and name
+    var far = Math.min(1, Math.max(0, (v.mpp - 6) / 18)), near = v.mpp < 1.2;
+    $("ovLabels").style.opacity = far; $("ovLabels").style.visibility = far > 0.05 ? "" : "hidden";
+    ov.pins.forEach(function (p) { p.el.classList.toggle("ov-here", near && p.el.getAttribute("aria-current") === "true"); });
+    ov.live.el.classList.toggle("ov-here", near); ov.tag.el.classList.toggle("ov-here", near);
+    if (!ov.flying) ovDetailSoon();
+    bedsDraw(v);
+  }
+  // a smooth zoom and pan (van Wijk and Nuij, 2003): a long hop rises, crosses, and comes back down
+  function ovFly(to, ms, done) {
+    cancelAnimationFrame(ov.raf); ov.flying = false;
+    var from = ov.view || to;
+    if (ovReduce || ms === 0) { ovApply(to); if (done) done(); return; }
+    var m = Math.min.apply(null, ovSize()), w0 = from.mpp * m, w1 = to.mpp * m, R2 = Math.SQRT2;
+    var dx = to.cx - from.cx, dy = to.cy - from.cy, d2 = dx * dx + dy * dy, d1 = Math.sqrt(d2), S, at;
+    if (d1 < 0.5) {
+      S = Math.log(w1 / w0) / R2;
+      at = function (t) { return [t, w0 * Math.exp(R2 * t * S)]; };
+    } else {
+      var b0 = (w1 * w1 - w0 * w0 + 4 * d2) / (4 * w0 * d1), b1 = (w1 * w1 - w0 * w0 - 4 * d2) / (4 * w1 * d1);
+      var r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1), c0 = Math.cosh(r0), s0 = Math.sinh(r0);
+      S = (r1 - r0) / R2;
+      at = function (t) { var q = R2 * t * S + r0; return [w0 / (2 * d1) * (c0 * Math.tanh(q) - s0), w0 * c0 / Math.cosh(q)]; };
+    }
+    if (ms == null) ms = Math.min(3000, Math.max(600, Math.abs(S) * 650));
+    var t0 = performance.now(); ov.flying = true;
+    (function step() {
+      var k = Math.min(1, (performance.now() - t0) / ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, p = at(e);
+      if (k < 1) { ovApply({ cx: from.cx + dx * p[0], cy: from.cy + dy * p[0], mpp: p[1] / m }); ov.raf = requestAnimationFrame(step); return; }
+      ov.flying = false; ovApply(to); if (done) done();
+    })();
+  }
+  // a sharper photo of wherever the map comes to rest, from the same TRPA service, trimmed to the region
+  var ovDet = { timer: 0, cur: null, seq: 0, shown: 0 };
+  function ovDetailClear() { ovDet.seq++; ovDet.shown = ovDet.seq; ovDet.cur = null; $("ovDetail").textContent = ""; }
+  function ovDetailSoon() { clearTimeout(ovDet.timer); ovDet.timer = setTimeout(ovDetailLoad, 300); }
+  function ovDetailLoad() {
+    var v = ov.view;
+    if (!ov.on || !v || ov.flying || v.mpp > 20) return;   // basin.webp, at 35 m a pixel, is enough farther out
+    var sz = ovSize(), c = ovDet.cur, w = sz[0] * v.mpp, h = sz[1] * v.mpp;
+    if (c && v.cx - w / 2 >= c.x && v.cx + w / 2 <= c.x + c.w && v.cy - h / 2 >= c.y && v.cy + h / 2 <= c.y + c.h && v.mpp >= c.mpp * 0.8) return;
+    // a margin around the view, so a short drag stays sharp; at most 2048 pixels a side
+    var dpr = Math.min(2, window.devicePixelRatio || 1), px = sz[0] * 1.6 * dpr, py = sz[1] * 1.6 * dpr, k = Math.min(1, 2048 / Math.max(px, py));
+    px = Math.round(px * k); py = Math.round(py * k);
+    var e0 = Math.round(OV_X0 + v.cx - w * 0.8), n1 = Math.round(OV_Y1 - v.cy + h * 0.8), W = Math.round(w * 1.6), H = Math.round(h * 1.6);
+    var box = { x: e0 - OV_X0, y: OV_Y1 - n1, w: W, h: H, mpp: v.mpp }, seq = ++ovDet.seq;
+    var im = document.createElementNS(SVGNS, "image");
+    im.setAttribute("href", TRPA + "2018_Imagery/MapServer/export?bbox=" + [e0, n1 - H, e0 + W, n1].join(",") + "&bboxSR=26910&imageSR=26910&size=" + px + "," + py + "&format=jpg&f=image");
+    im.setAttribute("x", box.x); im.setAttribute("y", box.y); im.setAttribute("width", W); im.setAttribute("height", H); im.setAttribute("preserveAspectRatio", "none");
+    im.addEventListener("load", function () {
+      if (seq < ovDet.shown || !im.parentNode) { im.remove(); return; }
+      ovDet.shown = seq; ovDet.cur = box;
+      Array.prototype.slice.call($("ovDetail").children).forEach(function (o) { if (+o.getAttribute("data-seq") < seq) o.remove(); });
+    });
+    im.addEventListener("error", function () { im.remove(); });
+    im.setAttribute("data-seq", seq);
+    $("ovDetail").appendChild(im);
+  }
+  function ovShow(on, fadeIn) {
+    ov.on = on; $("stage").classList.toggle("ov-on", on);
+    if (!on) { ov.el.hidden = true; ov.el.classList.remove("ov-fade"); return; }
+    if (fadeIn && !ovReduce) { ov.el.classList.add("ov-fade"); ov.el.hidden = false; void ov.el.offsetWidth; ov.el.classList.remove("ov-fade"); }
+    else { ov.el.hidden = false; ov.el.classList.remove("ov-fade"); }
+  }
+  // the lot's outline, and the sharper photos the 3D view already loads for its ground
+  function ovDrawLot(lot) {
+    var lk = lot && lot.c ? lot.id + ":" + (lot.outline || []).length : "";
+    if (lk !== ov.lotKey) {
+      ov.lotKey = lk;
+      $("ovLot").setAttribute("d", lk && lot.outline && lot.outline.length > 2 ? ovPath(lot.outline.map(function (v) { return ovPt(lot.c[0] + v[0] / M2FT, lot.c[1] + v[1] / M2FT); })) : "");
+    }
+    // the same photo addresses the 3D view asks for, so they start loading while the map is still zooming
+    var cx = lot && lot.c ? lotPhotos(lot) : null, ik = cx ? cx.photoWide.url + cx.photo.url : "";
+    if (ik === ov.insetKey) return;
+    ov.insetKey = ik;
+    var g = $("ovInsets"); g.innerHTML = "";
+    if (!cx) return;
+    [cx.photoWide, cx.photo].forEach(function (ph) {
+      if (!ph || !ph.url) return;
+      var h = ph.half / M2FT, p = ovPt(lot.c[0] - h, lot.c[1] + h);
+      var im = document.createElementNS(SVGNS, "image");
+      im.setAttribute("href", ph.url); im.setAttribute("x", p[0]); im.setAttribute("y", p[1]);
+      im.setAttribute("width", 2 * h); im.setAttribute("height", 2 * h); im.setAttribute("preserveAspectRatio", "none");
+      g.appendChild(im);
+    });
+  }
+  // from the map to the 3D view: a fade, the camera settling in, and the first time, the build
+  function ovLeave() {
+    if (!three || ov.mode !== "lot") return;   // without 3D, the map stays on the lot
+    ov.el.classList.add("ov-fade");
+    three.playIntro();
+    if (!ov.built) { ov.built = true; three.cancelAnim(); three.playBuild(); }
+    clearTimeout(ov.timer);
+    ov.timer = setTimeout(function () { if (ov.mode === "lot") ovShow(false); }, ovReduce ? 0 : 620);
+  }
+  function ovFlyIn() {
+    var lot = readState().lot;
+    clearTimeout(ov.timer); ov.el.classList.remove("ov-fade"); ov.mode = "lot";
+    if (!lot || !lot.c) { ovLeave(); return; }   // your own numbers have no place on the map
+    ovDrawLot(lot);
+    var to = ovLotView(lot);
+    if (ovDet.cur && to.mpp < ovDet.cur.mpp * 0.8) ovDetailClear();   // the lot's own, sharper photos show through on the way in
+    ovFly(to, null, ovLeave);
+  }
+  function ovFlyOut() {
+    var lot = readState().lot;
+    clearTimeout(ov.timer); ov.mode = "full";
+    if (lot && lot.c) { ovDrawLot(lot); ovApply(ovLotView(lot)); }
+    ovShow(true, true);
+    ov.timer = setTimeout(function () { if (ov.mode === "full") ovFly(ovFull()); }, ovReduce ? 0 : 450);
+  }
+  // a different lot while the 3D view is showing: the map comes back over the last lot, flies across, and hands back
+  function ovHop(prev) {
+    clearTimeout(ov.timer); ov.mode = "lot";
+    ovApply(ovLotView(prev)); ovShow(true, true);
+    ov.timer = setTimeout(function () { if (ov.mode === "lot") ovFlyIn(); }, 350);
+  }
+  function pickExample(id) {
+    $("sampleLot").value = id; $("lmSample").checked = true;
+    $("addrQ").value = ""; $("liveStatusMsg").textContent = "";
+    syncLotInputs(); scheduleUpdate();
+  }
+  function ovStep(d) {
+    var list = SAMPLE_LOTS, i = list.map(function (l) { return l.id; }).indexOf($("sampleLot").value);
+    pickExample(list[(i + d + list.length) % list.length].id);
+  }
+  // after every redraw: pins, the buttons, and a flight to a newly picked lot
+  function ovSync(s) {
+    var lot = s.lot, id = lot ? lot.id : null, mode = radioVal("lotMode");
+    ov.pins.forEach(function (p) { p.el.setAttribute("aria-current", String(mode === "sample" && p.id === id)); });
+    var live = mode === "live" && lot && lot.c;
+    ov.live.el.hidden = !live;
+    if (live) { var lp = ovPt(lot.c[0], lot.c[1]); ov.live.x = lp[0]; ov.live.y = lp[1]; }
+    var tagged = lot && lot.c ? ovPt(lot.c[0], lot.c[1]) : null;
+    ov.tag.el.hidden = !tagged;
+    if (tagged) { ov.tag.x = tagged[0]; ov.tag.y = tagged[1]; ov.tag.full = live ? "Searched lot" : (lot.label || "Example lot") + " · " + lot.community; ov.tag.short = live ? "" : lot.community; ov.tag.el.textContent = ov.tag.full; }
+    $("ovGo").disabled = !(lot && lot.c) && !three;
+    $("ovGo").textContent = !(lot && lot.c) ? (three ? "Show the 3D view" : "Pick a lot to zoom in") : live ? "Zoom to the searched lot" : "Zoom to " + (lot.label || "the lot");
+    $("lakeBtn").hidden = !three;
+    // previous and next tour the example lots; a searched lot or your own numbers keep them out of the way
+    var list = SAMPLE_LOTS, i = list.map(function (l) { return l.id; }).indexOf(id);
+    [["lotPrev", -1, "Previous"], ["lotNext", 1, "Next"]].forEach(function (a) {
+      var b = $(a[0]); b.hidden = mode !== "sample" || list.length < 2;
+      if (b.hidden) return;
+      var n = list[(i + a[1] + list.length) % list.length];
+      b.setAttribute("aria-label", a[2] + " example lot: " + n.label.slice(-1) + ", " + n.community); b.title = a[2] + ": " + n.label + " · " + n.community;
+    });
+    ovDrawLot(lot);
+    if (ov.view) ovApply(ov.view);
+    if (ov.lotId !== undefined && id !== ov.lotId) {
+      if (ov.on) ovFlyIn();
+      else if (three && !ovReduce && lot && lot.c && ov.prevLot && ov.prevLot.c) ovHop(ov.prevLot);
+    }
+    ov.lotId = id; ov.prevLot = lot;
+  }
+  $("ovGo").addEventListener("click", ovFlyIn);
+  $("lakeBtn").addEventListener("click", ovFlyOut);
+  $("lotPrev").addEventListener("click", function () { ovStep(-1); });
+  $("lotNext").addEventListener("click", function () { ovStep(1); });
+  $("ovPins").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-ex]"); if (!b) return;
+    if (radioVal("lotMode") === "sample" && $("sampleLot").value === b.getAttribute("data-ex")) { ovFlyIn(); return; }
+    pickExample(b.getAttribute("data-ex"));
+  });
+
+  // moving the map yourself: drag, two-finger pinch, Ctrl/Cmd + scroll (or a trackpad pinch, like the 3D view),
+  // double-click, the + and - buttons, and the arrow and +/- keys
+  function ovTake() { cancelAnimationFrame(ov.raf); clearTimeout(ov.timer); ov.flying = false; ov.mode = "browse"; }
+  function ovLocal(e) { var r = ov.el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function ovAt(p, v) { var sz = ovSize(); return [v.cx + (p[0] - sz[0] / 2) * v.mpp, v.cy + (p[1] - sz[1] / 2) * v.mpp]; }
+  // the view at zoom mpp that keeps map point a under screen point p
+  function ovKeep(a, p, mpp) { var sz = ovSize(); return ovClamp({ cx: a[0] - (p[0] - sz[0] / 2) * mpp, cy: a[1] - (p[1] - sz[1] / 2) * mpp, mpp: mpp }); }
+  function ovZoomBy(f, p) {
+    if (!ov.view) return;
+    var sz = ovSize(); p = p || [sz[0] / 2, sz[1] / 2];
+    var v = ov.view, a = ovAt(p, v), mpp = Math.min(ovFull().mpp * 1.3, Math.max(0.12, v.mpp * f));
+    ovTake(); ovFly(ovKeep(a, p, mpp), 320);
+  }
+  var ovPtrs = {}, ovGest = null;
+  function ovPts() { return Object.keys(ovPtrs).map(function (k) { return ovPtrs[k]; }); }
+  function ovGrip() {
+    var ps = ovPts();
+    if (!ps.length || !ov.view) { ovGest = null; return; }
+    var mid = ps.length > 1 ? [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2] : ps[0];
+    ovGest = { a: ovAt(mid, ov.view), mpp: ov.view.mpp, d: ps.length > 1 ? Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]) : 0, from: mid, moving: ovGest ? ovGest.moving : false };
+  }
+  // a finger or drag may start on a pin; a tap there is still a tap, since the map only takes hold once it moves
+  ov.el.addEventListener("pointerdown", function (e) {
+    ov.dragged = false;
+    if (!ov.view || e.target.closest("button:not(.ov-pin), .ov-top > *, .ov-foot > *") || (e.pointerType === "mouse" && e.button !== 0)) return;
+    ovPtrs[e.pointerId] = ovLocal(e);
+    ovGrip();
+  });
+  ov.el.addEventListener("pointermove", function (e) {
+    if (!ovPtrs[e.pointerId] || !ovGest) return;
+    ovPtrs[e.pointerId] = ovLocal(e);
+    var ps = ovPts(), two = ps.length > 1, mid = two ? [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2] : ps[0];
+    if (!ovGest.moving) {
+      // a click or tap that wobbles a pixel or two isn't a drag, and doesn't stop a flight already under way
+      if (!two && Math.hypot(mid[0] - ovGest.from[0], mid[1] - ovGest.from[1]) < 4) return;
+      ovTake(); ovGest.moving = true; ov.dragged = true; ovGrip(); ov.el.classList.add("ov-grab");
+      Object.keys(ovPtrs).forEach(function (k) { try { ov.el.setPointerCapture(+k); } catch (x) {} });
+    }
+    var mpp = two && ovGest.d > 0 ? ovGest.mpp * ovGest.d / Math.max(1, Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1])) : ovGest.mpp;
+    ovApply(ovKeep(ovGest.a, mid, mpp));
+  });
+  function ovUp(e) {
+    if (!ovPtrs[e.pointerId]) return;
+    delete ovPtrs[e.pointerId];
+    if (ovPts().length) ovGrip(); else { ovGest = null; ov.el.classList.remove("ov-grab"); }
+  }
+  ov.el.addEventListener("pointerup", ovUp); ov.el.addEventListener("pointercancel", ovUp);
+  ov.el.addEventListener("dblclick", function (e) { if (!e.target.closest("button, .ov-top > *, .ov-foot > *")) ovZoomBy(0.4, ovLocal(e)); });
+  var ovToastT = 0, ovMac = /Mac|iPhone|iPad/.test(navigator.platform || "");
+  $("stage").addEventListener("wheel", function (e) {
+    if (!ov.on || !ov.view || !ov.el.contains(e.target) || e.target.closest(".ov-top")) return;
+    if (!e.ctrlKey && !e.metaKey) {
+      // plain scrolling still scrolls the page; say once in a while how to zoom
+      var t = $("ovToast"); t.textContent = (ovMac ? "⌘" : "Ctrl") + " + scroll to zoom the map"; t.classList.add("show");
+      clearTimeout(ovToastT); ovToastT = setTimeout(function () { t.classList.remove("show"); }, 1300);
+      return;
+    }
+    e.preventDefault();
+    var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    var p = ovLocal(e), v = ov.view, a = ovAt(p, v);
+    ovTake(); ovApply(ovKeep(a, p, v.mpp * Math.exp(dy * (Math.abs(dy) < 50 ? 0.01 : 0.0025))));
+  }, { capture: true, passive: false });
+  $("ovIn").addEventListener("click", function () { ovZoomBy(0.5); });
+  $("ovOut").addEventListener("click", function () { ovZoomBy(2); });
+  $("ovFit").addEventListener("click", function () { ovTake(); ov.mode = "full"; ovFly(ovFull()); });
+  ov.el.addEventListener("keydown", function (e) {
+    if (!ov.view || e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key, pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (pan) {
+      e.preventDefault();
+      var v = ov.view, sz = ovSize();
+      ovTake(); ovFly(ovClamp({ cx: v.cx + pan[0] * sz[0] * v.mpp / 4, cy: v.cy + pan[1] * sz[1] * v.mpp / 4, mpp: v.mpp }), 250);
+    } else if (k === "+" || k === "=") { e.preventDefault(); ovZoomBy(0.5); }
+    else if (k === "-" || k === "_") { e.preventDefault(); ovZoomBy(2); }
+  });
+  // ---- Room for ADU beds: TRPA's coverage figures for every lot, as a heat map and a total, and a dot per lot up close ----
+  var beds = { on: false, data: null, wait: null, vis: [], tip: -1 };
+  var BED_DOT = "#c8500f", BED_NEAR = 4.5;   // the dots show closer in than 4.5 m a pixel, where lots spread apart
+  function bedsRound(n) { return fmt(Math.round(n / 100) * 100); }
+  function bedsLoad() {
+    if (beds.wait) return;
+    $("ovBedsSum").textContent = "Loading the estimate…";
+    beds.wait = fetch("adu-room.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      beds.data = d;
+      var h = $("ovHeat"); h.setAttribute("href", "adu-heat.webp"); h.setAttribute("width", d.w); h.setAttribute("height", d.h);
+      $("ovBedsSum").textContent = "About " + bedsRound(d.beds) + " beds on " + bedsRound(d.lots) + " lots";
+      $("ovBedsCap").textContent = fmt(d.cap) + "+ beds per sq mi";
+      $("ovBedsRows").innerHTML = d.byJuris.map(function (r) { return "<tr><td>" + esc(r[0]) + '</td><td class="num">' + fmt(r[1]) + '</td><td class="num">' + fmt(r[2]) + "</td></tr>"; }).join("")
+        + '<tr class="total"><td>Lake Tahoe Basin</td><td class="num">' + fmt(d.lots) + '</td><td class="num">' + fmt(d.beds) + "</td></tr>";
+      var when = new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      $("ovBedsSrc").textContent = "Source: TRPA's parcel data (its estimate of coverage allowed, and impervious surface), pulled " + when + ". " + fmt(d.multiLots) + " of the lots are multi-family.";
+      if (ov.view) ovApply(ov.view);
+    }).catch(function () { beds.wait = null; $("ovBedsSum").textContent = "The estimate didn't load. Turn the switch off and on to try again."; });
+  }
+  function bedsDraw(v) {
+    var d = beds.data, on = !!(beds.on && d), cv = $("ovDots"), sz = ovSize(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    var heat = $("ovHeat");
+    heat.setAttribute("display", on ? "inline" : "none");
+    // the heat steps back as each lot's own dot takes over
+    if (on) heat.setAttribute("opacity", Math.min(1, Math.max(0.3, 0.3 + 0.07 * (v.mpp - 2))).toFixed(2));
+    var W = Math.round(sz[0] * dpr), H = Math.round(sz[1] * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz[0], sz[1]);
+    beds.vis = [];
+    if (!on || v.mpp >= BED_NEAR) { if (beds.tip >= 0) bedsTip(-1); return; }
+    var p = d.pts, x0 = v.cx - sz[0] / 2 * v.mpp, y0 = v.cy - sz[1] / 2 * v.mpp;
+    g.globalAlpha = Math.min(1, (BED_NEAR - v.mpp) / 1.5); g.fillStyle = BED_DOT; g.strokeStyle = "#fff"; g.lineWidth = 1.5;
+    for (var i = 0; i < p.length; i += 4) {
+      var x = (p[i] - x0) / v.mpp, y = (p[i + 1] - y0) / v.mpp;
+      if (x < -8 || y < -8 || x > sz[0] + 8 || y > sz[1] + 8) continue;
+      g.beginPath(); g.arc(x, y, p[i + 2] > 1 ? 6 : 4, 0, 2 * Math.PI); g.fill(); g.stroke();
+      beds.vis.push(i);
+    }
+    if (beds.tip >= 0) bedsTip(beds.vis.indexOf(beds.tip) >= 0 ? beds.tip : -1);
+  }
+  // the dot nearest a screen point, within 12 px
+  function bedsHit(pt) {
+    var v = ov.view, d = beds.data;
+    if (!v || !d || !beds.vis.length) return -1;
+    var sz = ovSize(), x0 = v.cx - sz[0] / 2 * v.mpp, y0 = v.cy - sz[1] / 2 * v.mpp, best = -1, bd = 144;
+    beds.vis.forEach(function (i) {
+      var dx = (d.pts[i] - x0) / v.mpp - pt[0], dy = (d.pts[i + 1] - y0) / v.mpp - pt[1], q = dx * dx + dy * dy;
+      if (q < bd) { bd = q; best = i; }
+    });
+    return best;
+  }
+  function bedsTip(i) {
+    var t = $("ovTip");
+    beds.tip = i; ov.el.classList.toggle("on-dot", i >= 0);
+    if (i < 0 || !ov.view || !beds.data) { t.hidden = true; return; }
+    var d = beds.data, v = ov.view, sz = ovSize();
+    t.innerHTML = "<b>" + (d.pts[i + 2] > 1 ? "2 beds: room for a two-bedroom ADU" : "1 bed: room for a studio or one-bedroom") + "</b>About " + fmt(d.pts[i + 3] * 10) + " ft² of land coverage left · click to check this lot";
+    t.hidden = false;
+    var x = (d.pts[i] - v.cx) / v.mpp + sz[0] / 2, half = t.offsetWidth / 2;
+    t.style.left = Math.min(sz[0] - half - 6, Math.max(half + 6, x)) + "px";
+    t.style.top = ((d.pts[i + 1] - v.cy) / v.mpp + sz[1] / 2) + "px";
+  }
+  // a dot opens its lot in the planner, the same as searching its address
+  function bedsOpen(i) {
+    var apn = beds.data.apn[i / 4];
+    bedsTip(-1);
+    $("liveStatusMsg").textContent = "Loading that lot from TRPA…";
+    trpa("Parcels/MapServer/0/query", { where: "APN='" + apn.replace(/'/g, "''") + "'", outFields: "APO_ADDRESS", returnGeometry: "false" })
+      .then(function (r) { var a = ((((r || {}).features || [])[0] || {}).attributes || {}).APO_ADDRESS; return a && a.trim() ? a.trim() : "APN " + apn; }, function () { return "APN " + apn; })
+      .then(function (addr) { loadParcel(apn, addr); });
+  }
+  $("ovBeds").addEventListener("change", function () {
+    beds.on = this.checked; $("ovBedsInfo").hidden = !beds.on; $("ovBedsInfo").parentNode.hidden = !beds.on;
+    $("stage").classList.toggle("beds-open", beds.on && $("ovBedsInfo").open);
+    if (beds.on && !beds.data) bedsLoad();
+    if (ov.view) ovApply(ov.view);
+  });
+  ov.el.addEventListener("pointermove", function (e) {
+    var i = e.pointerType === "mouse" && !e.buttons && !e.target.closest(".ov-top > *, .ov-foot > *, button") ? bedsHit(ovLocal(e)) : -1;
+    if (i !== beds.tip) bedsTip(i);
+  });
+  $("ovBedsInfo").addEventListener("toggle", function () { $("stage").classList.toggle("beds-open", beds.on && this.open); });
+  ov.el.addEventListener("pointerleave", function () { if (beds.tip >= 0) bedsTip(-1); });
+  ov.el.addEventListener("click", function (e) {
+    if (ov.dragged || !beds.vis.length || e.target.closest("button, .ov-top > *, .ov-foot > *")) return;
+    var i = bedsHit(ovLocal(e));
+    if (i >= 0) bedsOpen(i);
+  });
+  // keep the same view when the stage changes size; the whole-region view refits
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    if (!ov.on || !ov.view) return;
+    if (ov.mode === "full") ovApply(ovFull()); else ovApply(ov.view);
+  }).observe(ov.el);
+  // Start on the whole lake, except from a link to one design, which wants the design on the lot.
+  if (!new URLSearchParams(location.search).get("design")) { ovShow(true); ovApply(ovFull()); }
 
   if (!three) $("stageFallback").hidden = false;
   // A standard one-bedroom ADU is on the lot from the start, so the quick answers have something to answer about.
